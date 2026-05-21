@@ -1,0 +1,45 @@
+@startuml
+!theme mono
+
+title 강사 온보딩·강좌 등록·소개페이지 게시
+
+actor "강사" as inst
+participant "Web/Mobile Frontend" as fe
+participant "API Gateway" as gw
+participant "edumng-svc" as edu
+participant "ai-svc" as ai
+queue "Event Backbone(E)" as event
+database "Redis Cache(E)" as cache
+participant "Configuration Store(E)" as cfg
+participant "Zoom API(E)" as zoom
+participant "Discord API(E)" as discord
+participant "LLM API(E)" as llm
+
+inst -> fe : 회원가입·자격증명·약관·프로필 입력
+fe -> gw : 온보딩 정보 저장 요청
+gw -> edu : 강사 온보딩 저장
+edu -> cfg : 계좌·OAuth·발신자 설정 암호화 저장
+edu -> zoom : Zoom OAuth 연결 확인
+zoom --> edu : 연결 상태 반환
+edu -> discord : 디스코드 봇 권한 확인
+discord --> edu : 서버·역할 권한 반환
+edu ->> event : InstructorOnboarded 이벤트 발행
+edu --> gw : 온보딩 완료 응답
+gw --> fe : 온보딩 체크리스트 갱신
+
+inst -> fe : 강좌·회차·커리큘럼 엑셀 등록
+fe -> gw : 강좌 등록 요청
+gw -> edu : 강좌 통합 등록
+edu -> ai : 커리큘럼 엑셀 파싱 요청
+ai --> edu : 구조화 커리큘럼 반환
+edu ->> ai : 소개페이지 3안 생성 요청
+ai ->> llm : 강좌 소개 초안 생성
+llm -->> ai : 초안 후보 반환
+ai -->> edu : CourseCopyGenerated 이벤트 발행
+edu ->> event : CoursePublished 이벤트 발행
+edu -> cache : 공개 URL·검토 대기 카드 캐시 갱신
+edu --> gw : 강좌 등록 완료 응답
+gw --> fe : 검토 대기 카드 표시
+fe --> inst : 공개 URL과 AI 초안 표시
+
+@enduml

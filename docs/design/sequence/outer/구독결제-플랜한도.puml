@@ -1,0 +1,36 @@
+@startuml
+!theme mono
+
+title 강사 구독결제·플랜 한도 검증
+
+actor "강사" as inst
+participant "Web/Mobile Frontend" as fe
+participant "API Gateway" as gw
+participant "edumng-svc" as edu
+queue "Event Backbone(E)" as event
+database "Redis Cache(E)" as cache
+participant "PG API(E)" as pg
+
+inst -> fe : 플랜 선택 또는 강좌 등록
+fe -> gw : 플랜 한도 검증 요청
+gw -> edu : 구독 사용량 조회
+edu -> cache : 구독 사용량 캐시 조회
+alt 한도 이내
+    edu --> gw : 사용 가능 응답
+    gw --> fe : 강좌 등록 계속 진행
+else 한도 초과
+    edu --> gw : 업그레이드 필요 응답
+    gw --> fe : 업그레이드 CTA 표시
+end
+
+inst -> fe : 유료 플랜 결제
+fe -> gw : 결제 요청
+gw -> edu : 구독 결제 생성
+edu -> pg : 결제 승인 요청
+pg --> edu : 승인 결과 반환
+edu -> cache : 구독 사용량 캐시 갱신
+edu ->> event : SubscriptionChanged 이벤트 발행
+edu --> gw : 플랜 변경 완료 응답
+gw --> fe : 플랜 변경 완료 표시
+
+@enduml

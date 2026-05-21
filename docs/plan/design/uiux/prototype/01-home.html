@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>홈 · edumng</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+</head>
+<body>
+<main id="app">
+  <section class="page-section">
+    <h1 class="page-title">안녕하세요, 이해경 강사님</h1>
+    <p class="page-subtitle">오늘 처리할 액션 <strong>3건</strong></p>
+
+    <div class="action-card alert-error" role="article">
+      <div class="action-body">
+        <div class="action-title">🔴 입금 확정 대기 4건</div>
+        <div class="action-meta">AI 자동화 기초 5기</div>
+        <div class="action-cta">
+          <a class="btn btn-primary btn-sm" href="04-course-detail.html">한 번에 확정 →</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="action-card alert-warning" role="article">
+      <div class="action-body">
+        <div class="action-title">🟡 라이브 시작 D-1</div>
+        <div class="action-meta">AI 자동화 기초 5기 · 2회차 (내일 19:30)</div>
+        <div class="action-cta">
+          <span class="badge badge-success">리마인더 발송 예약 ✓</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="action-card alert-info" role="article">
+      <div class="action-body">
+        <div class="action-title">🔵 후기 응답 12건 도착</div>
+        <div class="action-meta">AI 자동화 기초 4기</div>
+        <div class="action-cta">
+          <a class="btn btn-secondary btn-sm" href="12-reviews.html">후기 확인·SNS 카드 →</a>
+        </div>
+      </div>
+    </div>
+
+    <h2 class="section-title">운영 지표</h2>
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="label">입금 대기</div>
+        <div class="value" data-counter="4">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">평균 출석률</div>
+        <div class="value" data-counter="92">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">수료자</div>
+        <div class="value" data-counter="18">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">환불</div>
+        <div class="value" data-counter="0">0</div>
+      </div>
+    </div>
+
+    <h2 class="section-title">실시간 이벤트</h2>
+    <ul aria-label="실시간 이벤트 피드" id="event-feed"></ul>
+  </section>
+</main>
+<script src="common.js"></script>
+<script>
+function onReady() {
+  mountShell({ activeTab: "home" });
+  document.querySelectorAll("[data-counter]").forEach(el => {
+    animateNumber(el, parseInt(el.dataset.counter, 10));
+  });
+  const ul = document.getElementById("event-feed");
+  ul.innerHTML = SAMPLE.events.map(e => `
+    <li class="list-row" role="listitem">
+      <div class="row-body">
+        <div class="row-title">${e.label}</div>
+        <div class="meta">${e.time}</div>
+      </div>
+      ${renderStatusBadge(e.type === "success" ? "completed" : "progress")}
+    </li>
+  `).join("");
+}
+</script>
+</body>
+</html>

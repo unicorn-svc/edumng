@@ -1,0 +1,45 @@
+@startuml
+!theme mono
+
+title edumng-svc - 콕핏 요약 조회
+
+participant "CockpitController" as ctrl
+participant "CockpitAggregator" as agg
+participant "EnrollSummaryClient(E)" as enr
+participant "LiveSummaryService" as live
+participant "NotificationSummaryService" as ntf
+participant "SubscriptionService" as sub
+database "Redis Cache(E)" as cache
+database "edumng DB" as db
+
+-> ctrl : GET /cockpit/summary
+activate ctrl
+ctrl -> agg : 콕핏 요약 집계
+activate agg
+agg -> cache : 카드별 캐시 조회
+alt 캐시 최신
+    cache --> agg : 캐시 요약 반환
+else 캐시 누락 또는 만료
+    agg -> enr : 신청·입금·확정 요약 조회
+    enr --> agg : enroll 요약 반환
+    agg -> live : 라이브·출결·수료 요약 조회
+    live -> db : 회차·출결·수료 상태 조회
+    db --> live : 상태 반환
+    live --> agg : live 요약 반환
+    agg -> ntf : 알림 도달률 요약 조회
+    ntf --> agg : 알림 요약 반환
+    agg -> sub : 구독 사용량 조회
+    sub --> agg : 구독 요약 반환
+    agg -> cache : 통합 요약 캐시 저장
+end
+alt 일부 조회 실패
+    agg -> cache : stale 캐시 조회
+    cache --> agg : 마지막 성공 값 반환
+    agg -> agg : 실패 카드에 재시도 상태 부여
+end
+agg --> ctrl : 콕핏 요약 반환
+deactivate agg
+ctrl --> : 콕핏 요약 응답
+deactivate ctrl
+
+@enduml

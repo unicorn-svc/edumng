@@ -1,0 +1,51 @@
+@startuml
+!theme mono
+
+title Zoom 라이브 출결·수료증 발급
+
+actor "강사" as inst
+actor "수강생" as stu
+participant "Web/Mobile Frontend" as fe
+participant "API Gateway" as gw
+participant "edumng-svc" as edu
+participant "enroll-svc" as enr
+queue "Event Backbone(E)" as event
+queue "Worker Queue(E)" as queue
+database "Redis Cache(E)" as cache
+participant "Zoom API/Webhook(E)" as zoom
+participant "Discord API(E)" as discord
+participant "Email/SMS/Alimtalk(E)" as noti
+
+inst -> fe : 강좌 회차 확인
+fe -> gw : Zoom 미팅 생성 요청
+gw -> edu : 회차별 Zoom 링크 발급
+edu -> zoom : 미팅·등록자 링크 생성
+zoom --> edu : 회차 링크 반환
+edu ->> event : ZoomInviteIssued 이벤트 발행
+event -->> edu : 알림 발송 요청
+edu -> noti : 초대·D-1 리마인더 발송
+noti --> edu : 발송 결과 반환
+edu --> gw : 링크 발급 완료
+gw --> fe : 라이브 준비 카드 표시
+
+stu -> zoom : Zoom 라이브 입장·퇴장
+zoom -> edu : 출결 웹훅 전송
+edu -> edu : 서명검증·Inbox·출석 합산
+edu -> cache : 출결 요약 캐시 갱신
+edu ->> event : AttendanceCalculated 이벤트 발행
+event -->> fe : SSE 출결 카드 갱신
+
+inst -> fe : 마지막 회차 후 수료자 확정
+fe -> gw : 수료 산정 요청
+gw -> edu : 수료 기준 계산·경계값 처리
+edu ->> queue : PDF 수료증 일괄 발급 요청
+queue -->> edu : PDF 발급 진행률 갱신
+edu ->> event : CompletionConfirmed 이벤트 발행
+event -->> enr : 수강생 이력 반영
+edu -> discord : 디스코드 역할 부여
+discord --> edu : 권한 부여 결과 반환
+edu -> noti : 수료 안내 발송
+edu -->> fe : SSE 수료 진행률 갱신
+fe --> inst : 수료증 발급 완료 표시
+
+@enduml

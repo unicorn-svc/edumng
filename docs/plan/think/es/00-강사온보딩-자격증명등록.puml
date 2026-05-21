@@ -1,0 +1,82 @@
+@startuml
+!theme mono
+title 00. 강사 온보딩·자격증명 등록 (서비스 첫 진입 / 감정 3)
+
+actor "강사 (신규)" as instructor
+participant "온보딩업무" as onboard
+participant "구독결제업무" as sub
+participant "강좌업무" as course
+participant "공지업무" as notify
+participant "(E)시크릿 볼트 (Vault/Secrets Manager)" as vault
+participant "(E)거래내역 게이트웨이 (오픈뱅킹/SaaS/수기)" as bankgw
+participant "(E)Zoom OAuth" as zoom
+participant "(E)디스코드 OAuth" as discord
+participant "(E)알림톡·이메일 발신자 인증" as msg
+
+' 화살표 컨벤션: 동기 -> / 비동기 ->> / 응답 -->
+
+instructor -> onboard : [커맨드] 회원가입·계정 생성\n[데이터] (이메일, 강사명, 사업자정보)
+activate onboard
+
+onboard -> sub : [커맨드] 트라이얼 플랜 부여\n[데이터] (Free 14일)
+sub --> onboard : [이벤트] 트라이얼 활성화됨
+
+== 자격증명 1단계: 거래내역 게이트웨이 ==
+
+onboard -> bankgw : [커맨드] 계좌 연결 안내 (3-tier 폴백)\n[데이터] (오픈뱅킹 → 계좌통합 SaaS → 수기 입력)
+note right of bankgw
+  [정책/규칙] 1인 강사 사업자 인증 + 법인계좌 한정 검증
+  (전자금융업 등록 회피 — 강사 통장 직접 입금 구조)
+end note
+bankgw --> onboard : [이벤트] 계좌 자격증명 수집됨
+onboard ->> vault : [커맨드] 시크릿 저장 (강사 ID 네임스페이스)
+vault --> onboard : [이벤트] 시크릿 저장됨
+
+== 자격증명 2단계: Zoom OAuth ==
+
+onboard -> zoom : [커맨드] Zoom OAuth 인가 요청
+zoom --> onboard : [이벤트] OAuth 토큰 수신됨\n[데이터] (access_token, refresh_token)
+onboard -> onboard : [정책/규칙] OAuth refresh 책임 어댑터 부여 (스케줄 갱신)
+onboard ->> vault : [커맨드] Zoom 토큰 저장
+
+== 자격증명 3단계: 디스코드 OAuth + 서버 ==
+
+onboard -> discord : [커맨드] 봇 초대·서버 ID 등록
+discord --> onboard : [이벤트] 디스코드 봇 권한 부여됨
+onboard ->> vault : [커맨드] 디스코드 시크릿 저장
+
+== 자격증명 4단계: 알림 발신자 인증 ==
+
+onboard -> msg : [커맨드] 발신 프로필 인증 (알림톡 비즈채널/SPF·DKIM)
+msg --> onboard : [이벤트] 발신자 인증 완료됨
+onboard ->> vault : [커맨드] 발신자 시크릿 저장
+
+== 자격증명 5단계: 브랜드 자산 (수료증 PDF 사전 조건) ==
+
+instructor -> onboard : [커맨드] 강사 로고·서명 이미지 업로드\n[데이터] (PNG/SVG, 권장 사이즈)
+onboard -> onboard : [이벤트] 브랜드 자산 등록됨
+
+== 온보딩 완료 ==
+
+onboard -> onboard : [정책/규칙] 4단계 자격증명 + 브랜드 자산 완료 여부 검증
+onboard -> course : [커맨드] 첫 강좌 등록 게이트 오픈 발화
+course --> onboard : [이벤트] 강좌 등록 가능 상태됨
+
+alt 자격증명 일부 미완료
+    onboard --> instructor : [이벤트] 미완료 항목 안내됨\n([감정 보완] 단계별 가이드 + 영상 튜토리얼)
+    onboard -> notify : [커맨드] 폴백 가이드 발송\n[데이터] (수기 입력 폴백 안내)
+else 모두 완료
+    onboard --> instructor : [이벤트] 온보딩 완료 카드 표시됨\n[데이터] (다음 단계: 첫 강좌 등록)
+end
+
+deactivate onboard
+
+note over instructor, msg
+  [감정 보완 — 첫 진입 부담 해소]
+  · 4단계 자격증명을 한 화면 체크리스트로 시각화
+  · 각 단계 실패 시 폴백 경로 (수기 입력·튜토리얼·영상)
+  · 시크릿은 강사 ID 네임스페이스에 격리 저장 → 보안 안심
+  · 브랜드 자산을 온보딩에 포함 → 첫 수료증 발급 시 빈 PDF 사고 차단
+end note
+
+@enduml

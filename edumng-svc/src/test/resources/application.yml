@@ -1,0 +1,95 @@
+spring:
+  application:
+    name: edumng-svc-test
+
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;INIT=CREATE SCHEMA IF NOT EXISTS edumng_svc
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    show-sql: false
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+        default_schema: edumng_svc
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+  cloud:
+    stream:
+      default-binder: kafka
+      kafka:
+        binder:
+          brokers: localhost:9092
+
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+      - org.springframework.cloud.stream.binder.kafka.KafkaBinderConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisReactiveAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+
+server:
+  port: 0
+
+jwt:
+  secret: test-jwt-secret-key-must-be-at-least-256-bits-long-for-hmac-sha
+  access-token-validity: 1800
+
+cors:
+  allowed-origins: http://localhost:3000
+
+app:
+  ai-svc:
+    url: http://localhost:${wiremock.server.port:8082}
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      ai-svc:
+        failure-rate-threshold: 50
+        # 테스트용: 짧은 대기 시간
+        wait-duration-in-open-state: 2s
+        sliding-window-size: 5
+        minimum-number-of-calls: 2
+        permitted-number-of-calls-in-half-open-state: 1
+        record-exceptions:
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+          - feign.FeignException
+  thread-pool-bulkhead:
+    instances:
+      external-ai-svc:
+        max-thread-pool-size: 5
+        core-thread-pool-size: 2
+        queue-capacity: 10
+        keep-alive-duration: 20s
+  timelimiter:
+    instances:
+      external-ai-svc:
+        # 테스트용: 2초 (빠른 실패 확인)
+        timeout-duration: 2s
+        cancel-running-future: true
+
+feign:
+  client:
+    config:
+      ai-content-svc:
+        connect-timeout: 500
+        read-timeout: 1500
+      ai-parser-svc:
+        connect-timeout: 500
+        read-timeout: 1500
+
+logging:
+  level:
+    root: WARN
+    com.unicorn.edumng: DEBUG

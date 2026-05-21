@@ -1,0 +1,56 @@
+@startuml
+!theme mono
+title 02. 수강신청 접수·정원 관리 (여정 2단계 / 감정 4)
+
+actor "수강생" as student
+actor "강사" as instructor
+participant "모집업무" as recruit
+participant "수강생업무" as member
+participant "공지업무" as notify
+participant "(E)이메일 발송 서비스" as email
+participant "(E)검색엔진(SEO)" as seo
+
+' 13-3 반영: 5종 분리 동의 + 국외이전(DE 의견 3) / 정원 동시성 락(BE 의견 2) / 대기열 순번·승급·유입소스(SP 의견 1, PO 의견 5) / 광고 UI 분리(FE 의견 6)
+
+student -> recruit : [커맨드] 강좌 신청 요청\n[데이터] (이름, 이메일, 연락처, 유입채널 (재구매 안내 포함), 디스코드 ID 옵션)
+activate recruit
+
+recruit -> recruit : [정책/규칙] 5종 분리 동의 저장 (필수/선택/광고성/국외이전 Zoom·디스코드/14세 미만)
+recruit -> recruit : [정책/규칙] 광고 수신 동의 UI 분리 + 각각 분리 저장 (정보통신망법)
+recruit -> recruit : [정책/규칙] 좌석 점유 락 (Course Aggregate optimistic_lock_version + FOR UPDATE 또는 CAS)
+recruit -> recruit : [정책/규칙] 정원·Early Bird 잔여석 검증 (동시성 안전)
+
+alt 정원 초과
+    recruit --> student : [이벤트] 정원 마감됨\n[데이터] (대기열 순번 안내)
+    recruit -> recruit : [이벤트] 대기열 등록됨 (순번·다음 기수 우선안내 동의 수집)
+    recruit -> notify : [커맨드] 순번 안내 발송\n[데이터] (현재 순번, 자동 승급 정책)
+    notify --> student : [이벤트] 순번 안내 수신됨
+    recruit -> member : [커맨드] 예비 수강생 마스터 등록 (대기 상태)
+    member --> recruit : [이벤트] 예비 수강생 등록됨
+else 정원 내
+    recruit -> member : [커맨드] 수강생 마스터 등록\n[데이터] (수강생 ID, 이메일, 유입 소스)
+    member --> recruit : [이벤트] 수강생 마스터 등록됨
+    recruit -> recruit : [이벤트] 신청 접수됨
+    recruit -> notify : [커맨드] 입금 안내 발송\n[데이터] (계좌번호, 입금금액, 입금자명 안내, 마감일, 환불 가능 기한)
+    notify -> email : [커맨드] 거래성 메일 발송 요청
+    email --> notify : [이벤트] 메일 발송됨
+    notify --> student : [이벤트] 입금 안내 수신됨
+end
+
+' 13-3 반영: 취소·확정 거절 시 대기열 자동 승급 (SP 의견 1)
+note over recruit
+  [정책/규칙] 환불(UF10)·확정 거절 발생 시 대기 1번 자동 승급
+  + 다음 기수 우선안내 동의 수집본을 UF09 재구매 안내로 활용
+end note
+
+recruit -> seo : [커맨드] 잔여 정원 갱신 (구조화 데이터)
+recruit --> instructor : [이벤트] 신청 알림 발생됨\n[데이터] (현재 신청 N/정원 M, 채널별 분포)
+
+deactivate recruit
+
+note over student, notify
+  [감정 보완] 감정 4점 단계 — 신청 흥분 보존을 위해
+  정원 마감 시에도 대기열 등록·다음 기수 안내로 좌절 차단
+end note
+
+@enduml

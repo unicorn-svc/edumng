@@ -18,6 +18,7 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
+.pytest_cache/
 
 # IDE
 .idea/
@@ -32,7 +33,17 @@ Thumbs.db
 # Env
 .env
 
+# 런타임 환경변수 (generate-runtime-env.sh로 생성, API KEY 포함)
+frontend/public/runtime-env.js
+
 # Others
 .dmap/
 .omc/
 .temp/
+.npd/
+.claude/
+.playwright-mcp/
+logs/
+*.png
+*.jpg
+*.jpeg

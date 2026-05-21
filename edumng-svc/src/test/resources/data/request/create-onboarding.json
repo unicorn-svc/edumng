@@ -1,0 +1,28 @@
+{
+  "email": "new-instructor@example.com",
+  "instructorName": "신규강사",
+  "businessNo": "111-11-11111",
+  "taxType": "GENERAL",
+  "industryCode": "IT",
+  "bankCredential": {
+    "connectionType": "SCRAPING",
+    "bankName": "신한은행",
+    "accountNoMasked": "110-123-****",
+    "accountHolder": "신규강사"
+  },
+  "zoomOAuthConnected": false,
+  "discordBotConnected": false,
+  "termsProfile": {
+    "ecommerceBusinessNo": "111-11-11111",
+    "refundPolicyVersion": "v1.0",
+    "earlyBirdRatio": 0.7
+  },
+  "instructorProfiles": [
+    {
+      "profileId": "prof-new-01",
+      "displayName": "신규강사",
+      "careerSummary": "IT 분야 5년 경력",
+      "certifications": ["정보처리기사"]
+    }
+  ]
+}

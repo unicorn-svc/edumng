@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수강생 · edumng</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+</head>
+<body>
+<main id="app">
+  <section class="page-section">
+    <h1 class="page-title">수강생</h1>
+    <div class="form-group">
+      <input class="input" type="search" placeholder="🔍 이름·이메일·연락처 검색" aria-label="수강생 검색">
+    </div>
+    <div class="chip-row" role="tablist" aria-label="수강생 상태 필터">
+      <button class="chip active">전체 87</button>
+      <button class="chip">수강중 12</button>
+      <button class="chip">수료 65</button>
+      <button class="chip">재구매 가능 23</button>
+      <button class="chip">환불 1</button>
+    </div>
+    <div class="meta" style="margin-bottom:12px;">⌄ 필터: 강좌 전체 · 기수 전체</div>
+
+    <ul id="students-list" aria-label="수강생 목록"></ul>
+  </section>
+</main>
+<script src="common.js"></script>
+<script>
+function onReady() {
+  mountShell({ activeTab: "students" });
+  const ul = document.getElementById("students-list");
+  ul.innerHTML = SAMPLE.students.map(s => {
+    let extra = "";
+    if (s.status === "completed") extra = `<div class="meta">출석 4/4 (100%) · 재구매 가능 · 후기 작성 ✓</div>`;
+    else if (s.status === "progress") extra = `<div class="meta">출석 2/3 (67%) · 결석 1회 · 녹화본 발송됨</div>`;
+    else if (s.status === "refund") extra = `<div class="meta">D-${s.refundDayLeft} 청약철회 가능</div>`;
+    else if (s.status === "pending-payment") extra = `<div class="meta">${s.paymentMatchHint}</div>`;
+    return `
+      <li class="list-row" role="listitem">
+        <span class="avatar">${s.avatar}</span>
+        <div class="row-body">
+          <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;">
+            <div class="row-title"><a href="06-student-detail.html">${s.name}</a></div>
+            ${renderStatusBadge(s.status)}
+          </div>
+          <div class="meta">${s.currentCourse}</div>
+          ${extra}
+          ${s.status === "refund" ? `<div style="margin-top:8px;"><a href="06-student-detail.html" class="btn btn-secondary btn-sm">환불 처리 →</a></div>` : ""}
+        </div>
+      </li>
+    `;
+  }).join("");
+}
+</script>
+</body>
+</html>

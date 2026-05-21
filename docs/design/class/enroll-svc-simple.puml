@@ -1,0 +1,86 @@
+@startuml
+!theme mono
+
+title enroll-svc - 요약 클래스 다이어그램
+
+package "com.unicorn.edumng.enrollsvc" {
+    package "infra.controller" {
+        class EnrollmentController
+        class PaymentController
+        class RefundController
+        class TransactionWebhookController
+    }
+
+    package "biz.usecase.in" {
+        interface SubmitEnrollmentUseCase
+        interface GetEnrollmentSummaryUseCase
+        interface ReceiveTransactionWebhookUseCase
+        interface ListPaymentMatchesUseCase
+        interface ConfirmPaymentMatchUseCase
+        interface RequestRefundUseCase
+        interface CancelEnrollmentForCompensationUseCase
+        interface GetStudentProfileUseCase
+    }
+
+    package "biz.service" {
+        class EnrollmentApplicationService
+        class PaymentApplicationService
+        class RefundApplicationService
+        class StudentApplicationService
+    }
+
+    package "biz.domain" {
+        class Enrollment
+        class PaymentMatch
+        class TransactionInbox
+        class Refund
+        class StudentProfile
+        class EnrollmentSummary
+    }
+
+    package "infra.gateway" {
+        class EnrollmentGateway
+        class PaymentMatchGateway
+        class TransactionInboxGateway
+        class RefundGateway
+        class StudentProfileGateway
+        class AiSvcClient
+        class EventBackboneGateway
+    }
+}
+
+note right of EnrollmentController
+submitEnrollment: POST /enrollments 공개 모집 페이지 수강 신청 접수
+getEnrollmentSummary: GET /courses/{courseId}/enrollment-summary 콕핏용 신청·입금·확정 요약 조회
+cancelEnrollmentForCompensation: POST /compensations/enrollments/{enrollmentId}/cancel 환불 Saga 보상 처리
+getStudentProfile: GET /students/{studentId}/profile 수강생 마스터·세그먼트 조회
+end note
+
+note right of PaymentController
+listPaymentMatches: GET /payments/matches 입금 매칭 후보 목록 조회
+confirmPaymentMatch: POST /payments/matches/{matchId}/confirm 입금 매칭 후보 1클릭 확정
+end note
+
+note right of RefundController
+requestRefund: POST /refunds 환불·청약철회 요청 접수
+end note
+
+note right of TransactionWebhookController
+receiveTransactionWebhook: POST /webhooks/transactions 거래내역 Gateway 웹훅 수신
+end note
+
+EnrollmentController --> SubmitEnrollmentUseCase
+PaymentController --> ConfirmPaymentMatchUseCase
+RefundController --> RequestRefundUseCase
+TransactionWebhookController --> ReceiveTransactionWebhookUseCase
+SubmitEnrollmentUseCase <|.. EnrollmentApplicationService
+ConfirmPaymentMatchUseCase <|.. PaymentApplicationService
+RequestRefundUseCase <|.. RefundApplicationService
+GetStudentProfileUseCase <|.. StudentApplicationService
+EnrollmentApplicationService --> EnrollmentGateway
+PaymentApplicationService --> PaymentMatchGateway
+PaymentApplicationService --> AiSvcClient
+RefundApplicationService --> RefundGateway
+StudentApplicationService --> StudentProfileGateway
+
+@enduml

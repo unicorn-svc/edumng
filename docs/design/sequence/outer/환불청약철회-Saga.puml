@@ -1,0 +1,47 @@
+@startuml
+!theme mono
+
+title 환불·청약철회 Saga 보상
+
+actor "수강생" as stu
+actor "강사" as inst
+participant "Web/Mobile Frontend" as fe
+participant "API Gateway" as gw
+participant "enroll-svc" as enr
+participant "edumng-svc" as edu
+queue "Event Backbone(E)" as event
+database "Redis Cache(E)" as cache
+participant "Zoom API(E)" as zoom
+participant "Discord API(E)" as discord
+participant "Email/SMS/Alimtalk(E)" as noti
+
+stu -> fe : 마이 수강에서 환불 신청
+fe -> gw : 환불 요청 제출
+gw -> enr : 환불 조건 판정 요청
+enr -> enr : 청약철회·수강 상태·증빙 상태 확인
+enr ->> event : RefundRequested 이벤트 발행
+enr --> gw : 환불 접수 응답
+gw --> fe : 환불 진행 상태 표시
+
+event -->> edu : 환불 Saga 시작
+edu -> enr : 신청 취소·정원 복원 요청
+enr --> edu : 보상 단계 완료
+edu -> zoom : Zoom 초대 회수
+zoom --> edu : 회수 결과 반환
+edu -> discord : 디스코드 역할 회수
+discord --> edu : 회수 결과 반환
+edu -> noti : 환불 안내 발송
+noti --> edu : 발송 결과 반환
+edu -> cache : Saga 상태·운영 사고 캐시 갱신
+edu ->> event : RefundSagaCompleted 이벤트 발행
+edu -->> fe : SSE 환불 완료 갱신
+fe --> stu : 환불 완료 안내
+fe --> inst : 콕핏 환불 완료 카드 표시
+
+alt 보상 단계 실패
+    edu ->> event : SagaFailed 이벤트 발행
+    edu -> cache : 운영 사고 카운터 +1
+    edu -->> fe : 수기 처리 가이드 표시
+end
+
+@enduml

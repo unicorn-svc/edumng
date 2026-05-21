@@ -1,0 +1,73 @@
+@startuml
+!theme mono
+title 06. 수료 산정·PDF 수료증 일괄 발급 (여정 5단계 / 감정 2 ▼)
+
+actor "강사" as instructor
+actor "수강생" as student
+participant "수료업무" as cert
+participant "출결업무" as attend
+participant "수강생업무" as member
+participant "공지업무" as notify
+participant "PDF잡큐 (비동기 워커)" as pdfqueue
+participant "(E)PDF 생성 엔진" as pdf
+participant "(E)이메일/SMS" as msg
+
+' 13-3 반영: PDF 비동기 잡 큐 + 진행률 push(BE 의견 6) / 경계값 회차별 디테일(SP 의견 3) / 미수료 위로+쿠폰+녹화본(PO 의견 6) / 수료 기준 가중치(DE 의견 6)
+
+instructor -> cert : [커맨드] 수료 산정 요청\n[데이터] (강좌 ID)
+activate cert
+
+cert -> cert : [정책/규칙] 강좌별 수료 기준 로드 (UF01에서 정의된 출석률·과제·후기 가중치·녹화본 대체 인정률)
+cert -> attend : [커맨드] 회차별 출석 합산 조회
+attend --> cert : [데이터] (수강생별 종합 출석률, 과제 제출 여부, 녹화본 시청 합산)
+
+cert -> cert : [정책/규칙] 가중치 적용 수료 점수 산정 (출석×0.7 + 과제×0.2 + 녹화본 대체×0.1 등 강좌별 정의)
+cert -> cert : [정책/규칙] 경계값(75-79.99%) 강사 재량 알림 ([감정 보완])
+cert --> instructor : [이벤트] 경계값 검토 카드 노출됨\n[데이터] (경계값 대상자 N, 결정 버튼)
+
+' SP 의견 3: 경계값 대상자 회차별 출석 디테일 1뷰 조회
+instructor -> cert : [커맨드] 경계값 대상자 회차별 디테일 조회
+cert --> instructor : [데이터] (회차별 입장·이탈·시청 시간, 1뷰 내 결정 완결)
+
+instructor -> cert : [커맨드] 경계값 결정 (수료/미수료)
+cert -> cert : [이벤트] 수료자 명단 확정됨
+
+' BE 의견 6: PDF 비동기 잡 큐 + SSE 진행률
+cert ->> pdfqueue : [커맨드] PDF 일괄 생성 잡 등록\n[데이터] (batch_id 멱등키, 강사 로고/서명, 수료자명 N건, 강좌 정보)
+activate pdfqueue
+pdfqueue ->> pdf : [커맨드] PDF 생성 (배치)
+pdf -> pdf : [정책/규칙] 한글 자간·이름 길이 자동 보정
+pdf -->> pdfqueue : [이벤트] PDF N건 생성됨 (진행률 25%/50%/75%/100%)
+pdfqueue -->> instructor : [이벤트] PDF 진행률 SSE 푸시 (실시간)
+pdfqueue -->> cert : [이벤트] PDF 잡 완료됨
+deactivate pdfqueue
+
+cert -> cert : [정책/규칙] 이름 오타 검증 (수강생 마스터 대조)
+cert -> cert : [이벤트] 수료증 일괄 발급됨
+
+cert -> member : [커맨드] 수료 이력 적재\n[데이터] (수강생 ID, 강좌 ID, 수료일, 수료증 URL)
+member --> cert : [이벤트] 수료 이력 적재됨
+
+cert -> notify : [커맨드] 수료증 일괄 발송 발화
+notify -> msg : [커맨드] 수료자 메일 발송 (수료증 첨부)
+msg --> student : [이벤트] 수료증 수신됨
+
+' PO 의견 6: 미수료자 위로 + 쿠폰 + 녹화본
+alt 미수료자
+    cert -> cert : [이벤트] 미수료 사유 적재됨
+    cert -> notify : [커맨드] 미수료 위로 안내 발송\n([감정 보완] 부분 출석 인정 + 다음 기수 할인 쿠폰 발급 + 녹화본 무료 제공 안내)
+    notify --> student : [이벤트] 미수료 안내+쿠폰 수신됨
+end
+
+cert --> instructor : [이벤트] 수료증 발급 완료됨\n[데이터] (발급 N건, 오타 0건, 소요 시간 5분)
+deactivate cert
+
+note over instructor, msg
+  [감정 보완 — 감정 2점 단계 "캔바 노가다" 해소]
+  · 강사 로고 1회 등록 → 일괄 자동 생성 (55분 → 5분)
+  · 이름 오타 검증 → 재발급 사고 0건
+  · 한글 자간 자동 보정 → 디자인 불안 해소
+  · 미수료자 위로 메시지 → 감정 안전망
+end note
+
+@enduml

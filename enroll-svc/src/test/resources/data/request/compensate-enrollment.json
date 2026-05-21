@@ -1,0 +1,6 @@
+{
+  "sagaId": "test-saga-01",
+  "idempotencyKey": "idempotency-compensate-test-enrollment-01",
+  "restoreSeat": true,
+  "promoteWaitlist": true
+}

@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>강의 개설 · edumng (v2.2)</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<style>
+  .v22-banner {
+    background: var(--color-info-soft);
+    border-left: 4px solid var(--color-info);
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    font-size: 13px;
+    margin-bottom: var(--space-md);
+  }
+  .session-row {
+    display: grid;
+    grid-template-columns: 32px 1fr 140px 100px 70px;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--color-divider);
+  }
+  .session-row:last-child { border-bottom: none; }
+  .session-row .num {
+    width: 28px; height: 28px;
+    border-radius: 999px;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 13px;
+  }
+  .session-row input { height: 36px; font-size: 13px; padding: 0 8px; }
+  .dropzone {
+    border: 2px dashed var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+    text-align: center;
+    background: var(--color-surface);
+    cursor: pointer;
+    transition: border-color 150ms, background 150ms;
+  }
+  .dropzone:hover { border-color: var(--color-primary); background: var(--color-primary-soft); }
+  .dropzone strong { display:block; font-size:14px; margin-bottom:4px; }
+  .dropzone .meta { font-size:12px; color:var(--color-text-secondary); }
+  .curriculum-table { width:100%; font-size:13px; border-collapse:collapse; margin-top:12px; }
+  .curriculum-table th, .curriculum-table td {
+    text-align:left; padding:6px 8px; border-bottom:1px solid var(--color-divider);
+  }
+  .curriculum-table th { background: var(--color-surface); font-weight:600; }
+  .profile-chip {
+    display:inline-flex; align-items:center; gap:8px;
+    padding: 8px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    margin: 4px 6px 4px 0;
+    cursor:pointer;
+    font-size:13px;
+    transition: all 150ms;
+  }
+  .profile-chip.selected {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-weight:600;
+  }
+  .profile-chip .pthumb {
+    width: 24px; height: 24px; border-radius:50%;
+    background: var(--color-border);
+    display:inline-flex; align-items:center; justify-content:center;
+    font-size:11px; font-weight:600;
+  }
+  .checklist {
+    background: var(--color-success-soft);
+    color: var(--color-success);
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-md);
+    font-size: 13px;
+    margin-bottom: var(--space-sm);
+  }
+  .blocker {
+    background: var(--color-danger-soft, #fee);
+    border-left: 4px solid var(--color-danger, #d33);
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    font-size: 13px;
+    margin-bottom: var(--space-md);
+  }
+  .anchor-nav {
+    position: sticky; top: 56px; z-index: 5;
+    display:flex; gap:8px; overflow-x:auto;
+    background: var(--color-bg); padding: 8px 0;
+    border-bottom: 1px solid var(--color-divider);
+    margin-bottom: var(--space-md);
+  }
+  .anchor-nav a {
+    flex-shrink:0; padding: 6px 12px;
+    background: var(--color-surface);
+    border-radius: var(--radius-pill);
+    font-size: 12px; color: var(--color-text-secondary);
+    text-decoration: none;
+  }
+  .anchor-nav a:hover { background: var(--color-primary-soft); color: var(--color-primary); }
+</style>
+</head>
+<body>
+<main id="app">
+  <header class="wizard-header">
+    <div class="wizard-back">
+      <button class="btn-text" onclick="history.back()">← 이전</button>
+      <strong>강의 개설 (1-step)</strong>
+      <button class="btn-text" onclick="toast('임시 저장됨')">임시저장</button>
+    </div>
+  </header>
+
+  <section class="page-section">
+    <div class="v22-banner">
+      <strong>v2.2 통합 등록</strong> · 메타 + 일정 + 커리큘럼 + 강사 프로필을 한 화면에서 입력하면 약관이 자동 첨부되고
+      AI가 소개페이지 3안을 비동기로 생성합니다.
+    </div>
+
+    <!-- 약관 미등록 시 블로킹 (UFR-ONB-070 미충족 케이스) -->
+    <div id="terms-blocker" class="blocker" hidden>
+      <strong>⚠ 약관·통신판매업 정보 미등록</strong><br>
+      강좌를 게시하려면 먼저 마이페이지에서 약관을 등록해야 합니다.
+      <button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="nav('11-my.html')">마이페이지로 이동 →</button>
+    </div>
+
+    <!-- 강사 프로필 미등록 시 안내 (UFR-ONB-080 미충족 케이스) -->
+    <div id="profile-blocker" class="blocker" hidden>
+      <strong>⚠ 강사 프로필 미등록</strong><br>
+      강사 프로필을 1개 이상 등록해야 강의 소개페이지에 포함할 수 있습니다.
+      <button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="nav('11-my.html')">마이페이지로 이동 →</button>
+    </div>
+
+    <nav class="anchor-nav" aria-label="섹션 이동">
+      <a href="#sec-meta">① 기본 정보</a>
+      <a href="#sec-schedule">② 일정</a>
+      <a href="#sec-curriculum">③ 커리큘럼</a>
+      <a href="#sec-instructors">④ 강사 프로필</a>
+      <a href="#sec-terms">⑤ 약관 자동 첨부</a>
+      <a href="#sec-publish">⑥ 게시 점검</a>
+    </nav>
+
+    <!-- ============== ① 기본 정보 ============== -->
+    <h2 class="section-title" id="sec-meta" style="margin-top:0;">① 기본 정보</h2>
+    <div class="card">
+      <div class="form-group">
+        <label class="form-label" for="cname">강의명 <span class="required">*</span></label>
+        <input id="cname" class="input" type="text" value="AI 업무자동화 기초 5기" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">회차 수 · 회차당 시간 <span class="required">*</span></label>
+        <div class="input-row">
+          <input class="input" type="number" id="sess-count" value="4" min="1" max="20" onchange="syncSessionCount()" required>
+          <select class="select" required>
+            <option>1시간</option>
+            <option selected>1.5시간</option>
+            <option>2시간</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">정원 · 폐강 기준 (인원 미만 시) <span class="required">*</span></label>
+        <div class="input-row">
+          <input class="input" type="number" value="20" min="1" required placeholder="정원">
+          <input id="minc" class="input" type="number" value="10" min="1" placeholder="폐강 기준">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">수강료 — Early Bird 할인가 · 정가 (원) <span class="required">*</span></label>
+        <div class="input-row">
+          <input class="input" type="number" value="69000" step="1000" required placeholder="Early Bird 할인가">
+          <input class="input" type="number" value="79000" step="1000" required placeholder="정가">
+        </div>
+        <p class="meta" style="margin-top:6px;">
+          Early Bird 할인 적용 인원 기준(모집인원의 N%)은 <a href="javascript:nav('11-my.html')">마이페이지</a>에서 사전 등록합니다.
+        </p>
+      </div>
+      <div class="form-group">
+        <label class="form-label">강의 키워드 (STT 보강용)</label>
+        <div class="tag-list">
+          <span class="tag">Zapier</span>
+          <span class="tag">n8n</span>
+          <span class="tag">ChatGPT</span>
+          <button type="button" class="btn-text" onclick="toast('단어 추가 다이얼로그')">+ 단어 추가</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============== ② 회차 일정 ============== -->
+    <h2 class="section-title" id="sec-schedule">② 회차 일정</h2>
+    <p class="page-subtitle">회차별 일정을 입력하면 Zoom 미팅이 자동 생성되고 D-1 리마인더가 예약됩니다.</p>
+    <div class="card">
+      <div id="session-rows"></div>
+      <button class="btn-text" style="margin-top:8px;" onclick="addSession()">+ 회차 추가</button>
+    </div>
+    <div class="card" style="margin-top:8px;">
+      <div class="form-group">
+        <label class="form-label">모집 시작 · 마감 <span class="required">*</span></label>
+        <div class="input-row">
+          <input class="input" type="datetime-local" value="2026-05-20T09:00" required>
+          <input class="input" type="datetime-local" value="2026-05-29T23:59" required>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">입금 마감</label>
+        <input class="input" type="datetime-local" value="2026-05-31T23:59">
+        <p class="meta" style="margin-top:6px;">미입금 시 자동 취소되고 대기열 다음 순번이 승급됩니다.</p>
+      </div>
+    </div>
+
+    <!-- ============== ③ 커리큘럼 엑셀 업로드 (UFR-AI-080) ============== -->
+    <h2 class="section-title" id="sec-curriculum">
+      ③ 커리큘럼 <span class="badge badge-info">v2.2 신규</span>
+    </h2>
+    <p class="page-subtitle">
+      KTDS 표준 양식으로 작성한 엑셀을 올리면 회차·주제·시수가 자동으로 파싱되어 AI 소개페이지 생성에 활용됩니다.
+      엑셀 없이 진행해도 메타·강사 프로필만으로 소개페이지가 생성됩니다.
+    </p>
+    <div class="dropzone" onclick="parseCurriculum()">
+      <strong>📊 커리큘럼 엑셀 업로드</strong>
+      <div class="meta">.xlsx · 최대 5MB · 클릭하거나 파일을 드래그하세요</div>
+      <button class="btn btn-secondary btn-sm" style="margin-top:8px;" onclick="event.stopPropagation(); toast('표준 양식 다운로드')">표준 양식 다운로드</button>
+    </div>
+
+    <div id="curriculum-preview" class="card" style="margin-top:12px;" hidden>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:14px;">📄 AI_커리큘럼_KTDS.xlsx · 파싱 완료</strong>
+        <button class="btn-text" onclick="resetCurriculum()">파일 변경</button>
+      </div>
+      <div class="meta" style="margin-top:6px;">
+        교육 목표: <strong>업무자동화에 AI를 이용하고 싶은 모든 직원의 멀티에이전트 시스템을 이용한 업무 자동화 역량 향상</strong><br>
+        총 교육 시수: 2일, 14시간 · 추천 수강대상: 업무자동화에 AI를 이용하고 싶은 모든 직원<br>
+        필요 선수지식: Python 기본 문법, LLM API 호출 경험
+      </div>
+      <table class="curriculum-table">
+        <thead>
+          <tr><th>회차</th><th>주제</th><th>세부 내용</th><th>실습/결과물</th><th>시수</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1일차</td><td>엔터프라이즈 AI 서비스 이해</td><td>AI 서비스 동향·아키텍처</td><td>-</td><td>3H</td></tr>
+          <tr><td>1일차</td><td>AI툴 기본 사용법</td><td>Claude Code·Codex·MCP·프롬프팅</td><td>Claude Code 스킬·에이전트 개발</td><td>1H</td></tr>
+          <tr><td>1일차</td><td>업무 자동화 플러그인 개발</td><td>DMAP 플러그인 개요·구조</td><td>웹+유튜브 레포트 플러그인 개발</td><td>2H</td></tr>
+          <tr><td>2일차</td><td>업무자동화 MAS 개발</td><td>MAS·SAS·LangGraph·Abra</td><td>KT 채널 소상공인 마케팅 서비스 (4가지 기능)</td><td>4H</td></tr>
+        </tbody>
+      </table>
+      <p class="meta" style="margin-top:6px;font-style:italic;">※ 수강생 수준 및 강사진에 따라 커리큘럼은 변경될 수 있습니다.</p>
+      <div class="checklist" style="margin-top:8px;">
+        ✓ 필수 컬럼(회차·주제·세부내용·시수) 검증 통과 · 시수 합계(10H) ↔ 메타(14H) 일치 검증 권장
+      </div>
+    </div>
+
+    <!-- ============== ④ 투입 강사 프로필 (UFR-ONB-080 선택) ============== -->
+    <h2 class="section-title" id="sec-instructors">
+      ④ 투입 강사 프로필 <span class="badge badge-info">v2.2 신규</span>
+    </h2>
+    <p class="page-subtitle">마이페이지에 등록한 프로필 중 <strong>1명 이상</strong>을 선택하세요. 선택된 강사 프로필이 소개페이지에 자동 포함됩니다.</p>
+    <div class="card">
+      <div id="profile-list">
+        <span class="profile-chip selected" data-pid="P1" onclick="toggleProfile(this)">
+          <span class="pthumb">이</span> 이해경 (본인 · 기본)
+        </span>
+        <span class="profile-chip" data-pid="P2" onclick="toggleProfile(this)">
+          <span class="pthumb">박</span> 박○○ (게스트)
+        </span>
+        <button class="btn btn-secondary btn-sm" style="margin-top:8px;" onclick="nav('11-my.html')">+ 마이페이지에서 프로필 추가</button>
+      </div>
+      <p class="meta" style="margin-top:8px;">선택된 강사 프로필이 소개페이지 "강사 소개" 섹션에 자동 렌더링되고, 만족도 점수 인용 시 출처가 자동 표기됩니다.</p>
+    </div>
+
+    <!-- ============== ⑤ 약관 자동 첨부 (UFR-ONB-070 스냅샷) ============== -->
+    <h2 class="section-title" id="sec-terms">
+      ⑤ 약관 자동 첨부 <span class="badge">v2.2 변경</span>
+    </h2>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <strong>마이페이지 약관 v1.0 · 2026-05-19 발행</strong>
+          <div class="meta" style="margin-top:4px;">강좌 게시 시점의 약관 버전이 <strong>스냅샷</strong>으로 첨부됩니다. 이후 마이페이지에서 약관을 변경해도 이 강좌의 약관은 그대로 유지됩니다.</div>
+        </div>
+        <button class="btn-text" onclick="nav('11-my.html')">약관 보기/수정 →</button>
+      </div>
+      <div class="checklist" style="margin-top:12px;">
+        ✓ 의무 6종 충족 (상호·대표자·사업자번호·신고번호·주소·고객센터) · 자동 첨부 가능
+      </div>
+    </div>
+
+    <!-- ============== ⑥ 게시 직전 자동 점검 ============== -->
+    <h2 class="section-title" id="sec-publish">⑥ 게시 직전 자동 점검</h2>
+    <div class="card card-warm" style="font-size:13px;">
+      <ul style="list-style:disc;padding-left:20px;line-height:1.9;">
+        <li>✓ 약관 v1.0 자동 첨부 (의무 6종 충족)</li>
+        <li>✓ 환불 정책·청약철회 7일</li>
+        <li>✓ 국외이전 5종 명세 stitching (Zoom·디스코드)</li>
+        <li>✓ Zoom 토큰 유효</li>
+        <li>✓ 알림 발신자 인증</li>
+        <li>✓ 강사 프로필 1명 이상 선택</li>
+        <li>✓ 커리큘럼 엑셀 파싱 완료 (또는 폴백)</li>
+      </ul>
+    </div>
+
+    <div class="sticky-footer">
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-secondary" onclick="history.back()">← 취소</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="publishCourse()">강의 등록 + AI 소개페이지 비동기 생성 →</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="common.js"></script>
+<script>
+function syncSessionCount() {
+  const c = parseInt(document.getElementById("sess-count").value || "4", 10);
+  buildSessionRows(c);
+}
+
+function buildSessionRows(count) {
+  const wrap = document.getElementById("session-rows");
+  const today = new Date();
+  const labels = ["업무 자동화 개념·도구 지도", "ChatGPT API 실전", "n8n 워크플로우", "통합 실습 + Q&A"];
+  const rows = [];
+  for (let i = 1; i <= count; i++) {
+    const d = new Date(today);
+    d.setDate(d.getDate() + 14 + (i - 1) * 7);
+    const iso = d.toISOString().slice(0, 10);
+    rows.push(`
+      <div class="session-row">
+        <div class="num">${i}</div>
+        <input class="input" placeholder="${i}회차 주제" value="${labels[i-1] || (i + '회차 주제')}">
+        <input class="input" type="date" value="${iso}">
+        <input class="input" type="time" value="19:30">
+        <input class="input" type="number" value="90" min="30" max="240" step="15" title="분">
+      </div>
+    `);
+  }
+  wrap.innerHTML = rows.join("");
+}
+
+function addSession() {
+  const count = document.querySelectorAll(".session-row").length;
+  document.getElementById("sess-count").value = count + 1;
+  buildSessionRows(count + 1);
+  toast(`${count + 1}회차 추가됨`);
+}
+
+function parseCurriculum() {
+  toast("커리큘럼 엑셀 파싱 중… (KTDS 표준 컬럼 검증)");
+  setTimeout(() => {
+    document.getElementById("curriculum-preview").hidden = false;
+    toast("파싱 완료 · 4회차 구조화 완료");
+  }, 800);
+}
+
+function resetCurriculum() {
+  document.getElementById("curriculum-preview").hidden = true;
+}
+
+function toggleProfile(el) {
+  el.classList.toggle("selected");
+  const selected = document.querySelectorAll(".profile-chip.selected").length;
+  document.getElementById("profile-blocker").hidden = selected > 0;
+}
+
+function publishCourse() {
+  const selectedProfiles = document.querySelectorAll(".profile-chip.selected").length;
+  if (selectedProfiles === 0) {
+    document.getElementById("profile-blocker").hidden = false;
+    document.getElementById("profile-blocker").scrollIntoView({behavior:"smooth"});
+    toast("강사 프로필을 1명 이상 선택해 주세요");
+    return;
+  }
+  if (confirm("강의를 등록하시겠어요?\n게시 직전 자동 점검 모두 통과. 등록 후 AI가 소개페이지 3안을 비동기로 생성합니다 (약 8초).")) {
+    toast("🎉 강의 등록 완료 · AI 소개페이지 3안 생성 큐잉 · 콕핏에서 검토 대기");
+    setTimeout(() => nav("02-course-list.html"), 1500);
+  }
+}
+
+function onReady() {
+  mountShell({ hideTabs: true });
+  buildSessionRows(4);
+  // 데모용: 약관/프로필 모두 등록된 상태로 시작 → blocker hidden
+  document.getElementById("terms-blocker").hidden = true;
+  document.getElementById("profile-blocker").hidden = true;
+}
+</script>
+</body>
+</html>

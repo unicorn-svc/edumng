@@ -1,0 +1,113 @@
+@startuml
+!theme mono
+title 10. 환불·청약철회 Saga 보상 (수강생 자발 취소 / 1인 강사 사고 방지)
+
+actor "수강생" as student
+actor "강사" as instructor
+participant "환불업무" as refund
+participant "모집업무" as recruit
+participant "입금매칭업무" as match
+participant "라이브업무" as live
+participant "출결업무" as attend
+participant "커뮤니티업무" as community
+participant "수료업무" as cert
+participant "이벤트체인업무" as chain
+participant "공지업무" as notify
+participant "(E)Zoom" as zoom
+participant "(E)디스코드" as discord
+participant "(E)이메일/SMS" as msg
+
+' 화살표 컨벤션: 동기 -> / 비동기 ->> / 응답 -->
+
+student -> refund : [커맨드] 환불·청약철회 요청\n[데이터] (수강생 ID, 강좌 ID, 사유)
+activate refund
+
+refund -> refund : [정책/규칙] 환불 가능 기한 자동 계산\n(전자상거래법 17조 7일 / 콘텐츠산업진흥법 27조 예외 적용)
+refund -> refund : [정책/규칙] 청약철회 예외 사전동의 조회 (UF01 등록 시 동의 저장본)
+
+alt 기한 내 + 라이브 미참석
+    refund -> refund : [이벤트] 환불 요청 접수됨 (전액)
+else 기한 내 + 일부 회차 참석
+    refund -> attend : [커맨드] 참석 회차 수 조회
+    attend --> refund : [데이터] (참석 N회차)
+    refund -> refund : [정책/규칙] 참석분 차감 환불 계산
+    refund -> refund : [이벤트] 환불 요청 접수됨 (부분)
+else 기한 초과 또는 청약철회 예외 동의 적용
+    refund --> student : [이벤트] 환불 불가 안내됨\n([감정 보완] 사유 + 미수료 시 다음 기수 쿠폰 안내)
+    deactivate refund
+end
+
+refund --> instructor : [이벤트] 환불 검토 카드 노출됨\n[데이터] (요청 사유, 환불 금액, 권장 액션)
+
+instructor -> refund : [커맨드] 환불 승인\n[데이터] (송금 예정일)
+
+== Saga 보상 체인 (역방향 정리) ==
+
+refund -> chain : [커맨드] 환불 승인 이벤트 발화 (SSOT)
+activate chain
+
+' 1) 신청 확정 취소
+chain ->> recruit : [이벤트] 신청 확정 취소 요청됨
+recruit -> recruit : [이벤트] 신청 상태 환불됨
+recruit -> recruit : [정책/규칙] 정원 1석 복원 (optimistic_lock_version 적용)
+recruit -> recruit : [이벤트] 정원 복원됨
+
+' 2) 대기열 자동 승급
+recruit -> recruit : [정책/규칙] 대기열 순번 1번 자동 승급
+recruit -> notify : [커맨드] 대기 1번 수강생 승급 안내 발송
+notify -> msg : [커맨드] 거래성 메시지 발송
+msg --> student : [이벤트] 대기 승급 안내 수신됨 (별도 대기 수강생)
+
+' 3) 입금 매칭 취소
+chain ->> match : [이벤트] 입금 확정 취소 요청됨
+match -> match : [이벤트] 입금 확정 취소됨
+match -> match : [정책/규칙] 증빙(현금영수증/세금계산서) 취소 큐 등록
+match -> match : [이벤트] 증빙 취소 발행됨
+
+' 4) Zoom 초대 회수
+chain ->> live : [이벤트] Zoom 초대 회수 요청됨
+live -> zoom : [커맨드] 등록자 제거 API 호출
+zoom --> live : [이벤트] Zoom 등록자 제거됨
+live -> live : [이벤트] 초대 회수됨
+
+' 5) 디스코드 권한 회수
+chain ->> community : [이벤트] 커뮤니티 권한 회수 요청됨
+community -> discord : [커맨드] 역할 제거 API 호출
+discord --> community : [이벤트] 역할 제거됨
+community -> community : [이벤트] 커뮤니티 권한 회수됨
+
+' 6) 수료 이력 무효화 (해당 시)
+alt 수료증 발급 후 환불
+    chain ->> cert : [이벤트] 수료 이력 무효화 요청됨
+    cert -> cert : [이벤트] 수료 이력 무효 처리됨
+end
+
+' 7) 환불 송금 확인 수기 입력
+refund --> instructor : [이벤트] 환불 송금 확인 입력 요청 카드 노출됨\n[데이터] (송금 영수증 첨부)
+instructor -> refund : [커맨드] 송금 완료 확인 입력
+refund -> refund : [이벤트] 환불 송금 확인됨
+
+refund -> notify : [커맨드] 환불 완료 안내 발송
+notify -> msg : [커맨드] 거래성 메시지 발송
+msg --> student : [이벤트] 환불 완료 안내 수신됨
+
+chain --> instructor : [이벤트] Saga 보상 완료 카드 갱신됨\n[데이터] (정원 복원 1, 대기 승급 1, Zoom 회수 1, 디스코드 회수 1)
+deactivate chain
+
+alt 외부 시스템 회수 실패 (Zoom/디스코드)
+    chain -> chain : [정책/규칙] DLQ 적재 + 지수백오프 재시도 (1m/5m/30m/2h/24h)
+    chain --> instructor : [이벤트] 부분 실패 알림 노출됨\n([데이터] 실패 항목 + 수기 해결 가이드)
+end
+
+deactivate refund
+
+note over student, msg
+  [감정 보완 — 1인 강사 최대 사고 시나리오 차단]
+  · 환불 요청 → 정원 복원 → 대기열 자동 승급 자동화
+  · 7개 역방향 정리 (신청·정원·입금·증빙·Zoom·디스코드·수료) Saga로 묶음
+  · 외부 회수 실패 시 DLQ + 지수백오프 + 수기 가이드 폴백
+  · 무통장 입금은 PG 자동환불 불가 → 송금 확인 수기 입력 워크플로우 제공
+  · 청약철회 예외 사전동의로 디지털 콘텐츠 강사 보호
+end note
+
+@enduml

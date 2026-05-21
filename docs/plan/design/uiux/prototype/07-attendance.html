@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2회차 출결 체크 · edumng</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+</head>
+<body>
+<main id="app">
+  <section class="page-section">
+    <button class="btn-text" onclick="back()">← 뒤로</button>
+    <h1 class="page-title">2회차 출결 체크</h1>
+    <p class="page-subtitle">AI 자동화 기초 5기 · 2026-05-15 · 19:30-21:00 · 진행 1h 28m</p>
+
+    <div class="card card-warm">
+      ✨ <strong>Zoom 출결 자동 수집 완료</strong><br>
+      출석 <span class="badge badge-success">9</span> · 지각 <span class="badge badge-warning">2</span> · 결석 <span class="badge badge-error">1</span>
+    </div>
+
+    <h2 class="section-title">결석 1명 — 자동 알림 예정</h2>
+    <div class="list-row">
+      <span class="avatar">박</span>
+      <div class="row-body">
+        <div class="row-title">박OO ${'<span class="badge badge-error">결석</span>'}</div>
+        <div class="meta">직전 회차 출석 ✓ · 사유 미입력</div>
+        <label class="check-row" style="margin-top:8px;">
+          <input type="checkbox" checked> 녹화본 자동 발송 (기본)
+        </label>
+      </div>
+    </div>
+
+    <h2 class="section-title">강사 재량 보정</h2>
+    <div class="list-row">
+      <span class="avatar">이</span>
+      <div class="row-body">
+        <div class="row-title">이OO ${'<span class="badge badge-warning">지각 15분</span>'}</div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button class="btn btn-sm btn-secondary" onclick="toast('이OO 출석 인정')">출석 인정</button>
+          <button class="btn btn-sm btn-secondary">지각 유지</button>
+          <button class="btn btn-sm btn-secondary">결석</button>
+        </div>
+      </div>
+    </div>
+    <div class="list-row">
+      <span class="avatar">최</span>
+      <div class="row-body">
+        <div class="row-title">최OO ${'<span class="badge badge-warning">지각 8분</span>'}</div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button class="btn btn-sm btn-secondary" onclick="toast('최OO 출석 인정')">출석 인정</button>
+          <button class="btn btn-sm btn-secondary">지각 유지</button>
+          <button class="btn btn-sm btn-secondary">결석</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sticky-footer">
+      <button class="btn btn-primary btn-block" onclick="toast('출결 확정 · 결석자 녹화본 발송됨')">출결 확정 + 발송 →</button>
+    </div>
+  </section>
+</main>
+<script src="common.js"></script>
+<script>
+function onReady() { mountShell({ activeTab: "courses" }); }
+</script>
+</body>
+</html>

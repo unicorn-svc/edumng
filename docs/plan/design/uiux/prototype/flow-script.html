@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>edumng — 사용자 플로우 프리젠테이션</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<style>
+:root {
+  --color-primary: #0E9F8E;
+  --color-primary-hover: #0B7E72;
+  --color-primary-soft: #E6F5F3;
+  --color-surface: #FAFAFA;
+  --color-surface-alt: #F5F1EB;
+  --color-text: #1A1A1A;
+  --color-text-sec: #6B6B6B;
+  --color-border: #EAEAEA;
+  --color-success: #16A34A;
+  --color-warning: #F59E0B;
+  --color-error: #DC2626;
+  --color-info: #0EA5E9;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Pretendard', -apple-system, sans-serif;
+  background: var(--color-surface);
+  color: var(--color-text);
+  line-height: 1.5;
+}
+.layout {
+  display: grid;
+  grid-template-columns: 280px 1fr 360px;
+  height: 100vh;
+  gap: 16px;
+  padding: 16px;
+}
+@media (max-width: 1024px) {
+  .layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+    height: auto;
+  }
+}
+
+/* 좌측 — 플로우 / 스텝 리스트 */
+.sidebar {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  overflow-y: auto;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+.sidebar h1 {
+  font-size: 16px;
+  color: var(--color-primary);
+  margin-bottom: 16px;
+  font-weight: 700;
+}
+.flow-group { margin-bottom: 16px; }
+.flow-group h2 {
+  font-size: 13px;
+  color: var(--color-text-sec);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+.flow-title {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin-bottom: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 150ms;
+}
+.flow-title:hover { background: var(--color-surface); }
+.flow-title.active {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.flow-title .flow-num {
+  display: inline-flex;
+  width: 22px; height: 22px;
+  align-items: center; justify-content: center;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+}
+.step-list { padding-left: 32px; margin-top: 4px; }
+.step-item {
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--color-text-sec);
+  cursor: pointer;
+  margin-bottom: 2px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.step-item:hover { background: var(--color-surface); }
+.step-item.active {
+  background: var(--color-primary);
+  color: white;
+  font-weight: 500;
+}
+.step-item .step-num { font-size: 11px; opacity: 0.75; }
+
+/* 중앙 — 폰 프레임 */
+.phone-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+.phone-frame {
+  width: 375px;
+  height: 720px;
+  border: 14px solid #1A1A1A;
+  border-radius: 36px;
+  background: #1A1A1A;
+  overflow: hidden;
+  position: relative;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.16);
+}
+.phone-notch {
+  position: absolute;
+  top: 0; left: 50%;
+  transform: translateX(-50%);
+  width: 120px; height: 22px;
+  background: #1A1A1A;
+  border-radius: 0 0 14px 14px;
+  z-index: 5;
+}
+.phone-screen {
+  width: 100%;
+  height: 100%;
+  background: white;
+  overflow-y: auto;
+  position: relative;
+}
+.phone-screen img {
+  width: 100%;
+  display: block;
+}
+.subtitle-overlay {
+  position: absolute;
+  bottom: 16px;
+  left: 16px; right: 16px;
+  background: rgba(0,0,0,0.86);
+  color: white;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+  z-index: 10;
+  display: flex;
+  gap: 8px;
+}
+.subtitle-overlay .sub-num {
+  color: var(--color-primary);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+.controls button {
+  border: 1px solid var(--color-border);
+  background: white;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.controls button:hover { background: var(--color-surface); }
+.controls button.primary {
+  background: var(--color-primary);
+  color: white;
+  border-color: var(--color-primary);
+}
+.controls .progress-text {
+  font-size: 12px;
+  color: var(--color-text-sec);
+  margin: 0 12px;
+  min-width: 80px;
+  text-align: center;
+}
+
+/* 우측 — 나레이션 */
+.narration {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  overflow-y: auto;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+.narration .flow-badge {
+  display: inline-block;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.narration .step-title {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.narration .step-screen {
+  font-size: 13px;
+  color: var(--color-text-sec);
+  margin-bottom: 16px;
+}
+.narration h3 {
+  font-size: 13px;
+  text-transform: uppercase;
+  color: var(--color-text-sec);
+  margin: 16px 0 6px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+.narration p { font-size: 14px; margin-bottom: 8px; }
+.narration .why {
+  background: var(--color-surface-alt);
+  padding: 12px 14px;
+  border-radius: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  border-left: 3px solid var(--color-primary);
+}
+.narration ul {
+  list-style: none;
+  font-size: 13px;
+  color: var(--color-text);
+}
+.narration ul li {
+  padding: 4px 0 4px 16px;
+  position: relative;
+}
+.narration ul li::before {
+  content: "✓";
+  color: var(--color-success);
+  position: absolute;
+  left: 0;
+  font-weight: 700;
+}
+.narration .ufr-tag {
+  display: inline-block;
+  font-size: 11px;
+  background: var(--color-info);
+  color: white;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin: 2px 4px 2px 0;
+  font-weight: 600;
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- 좌측 사이드바 -->
+  <aside class="sidebar" role="navigation" aria-label="플로우 메뉴">
+    <h1>📱 edumng 사용자 플로우</h1>
+    <div id="flows"></div>
+  </aside>
+
+  <!-- 중앙 폰 프레임 -->
+  <main class="phone-wrap">
+    <div class="phone-frame">
+      <div class="phone-notch"></div>
+      <div class="phone-screen" id="screen">
+        <img id="screen-img" src="screenshots/01-홈.png" alt="화면">
+        <div class="subtitle-overlay">
+          <span class="sub-num" id="sub-num">①</span>
+          <span id="sub-text">시작 전</span>
+        </div>
+      </div>
+    </div>
+    <div class="controls">
+      <button onclick="prevStep()" aria-label="이전 스텝">← 이전</button>
+      <span class="progress-text" id="progress-text">1 / 1</span>
+      <button class="primary" onclick="nextStep()" aria-label="다음 스텝">다음 →</button>
+    </div>
+  </main>
+
+  <!-- 우측 나레이션 -->
+  <aside class="narration" role="complementary" aria-label="스텝 설명">
+    <div class="flow-badge" id="flow-badge">플로우</div>
+    <h2 class="step-title" id="step-title">스텝 제목</h2>
+    <div class="step-screen" id="step-screen">화면명</div>
+
+    <h3>왜 이 화면이 필요한가</h3>
+    <p id="step-why">설명</p>
+
+    <h3>핵심 가치</h3>
+    <ul id="step-values"></ul>
+
+    <h3>UFR 매핑</h3>
+    <div id="step-ufrs"></div>
+
+    <div class="why" id="step-painrelease" hidden>
+      <strong>🎯 페인 해소</strong>
+      <p id="step-painrelease-text"></p>
+    </div>
+  </aside>
+</div>
+
+<script>
+const FLOWS = [
+  {
+    id: "F1", title: "강의 개설 (v2.2 통합)",
+    icon: "📝",
+    steps: [
+      { screen: "11-마이.png", screenName: "W11. 마이페이지 (사전 등록 전제)",
+        subtitle: "약관·통신판매업 정보(UFR-ONB-070) + 강사 프로필(UFR-ONB-080)을 한 번만 등록",
+        why: "강좌 생성 시마다 약관·강사 소개를 반복 입력하면 강좌당 1.5-2.5시간 소모. 마이페이지에서 마스터로 관리하면 모든 강좌에 자동 첨부 가능.",
+        values: ["약관 마스터 + 변경 이력 타임라인", "강사 프로필 다중 등록 (본인·외주·게스트)", "변경 시 모집중 강좌는 스냅샷 유지"],
+        ufrs: ["ONB-070", "ONB-080"],
+        painRelease: "약관 반복 입력 회당 30-60분 제거 / 강사 소개 카피 회당 1-2시간 제거"
+      },
+      { screen: "03-강의개설.png", screenName: "W3. 강의 개설 (1-step 통합)",
+        subtitle: "기본 정보 + 일정 + 커리큘럼 엑셀 + 강사 프로필 선택 — 한 화면 1-step",
+        why: "v2.1 이전 4단계 위저드(메타→약관→AI 소개→일정)에서 컨텍스트 스위칭이 컸음. 약관·프로필은 마이페이지에서 자동 연결, 커리큘럼은 익숙한 엑셀 양식으로 한 번에 업로드.",
+        values: [
+          "1-step 통합 화면 + 앵커 내비 6섹션",
+          "커리큘럼 엑셀 자동 파싱 (UFR-AI-080)",
+          "강사 프로필 Chip select (1명 이상)",
+          "약관 스냅샷 자동 첨부 (모집중 변경 불가)",
+          "등록 후 AI 소개페이지 3안 비동기 생성"
+        ],
+        ufrs: ["CRS-010", "CRS-020", "AI-080", "ONB-070", "ONB-080"],
+        painRelease: "기획 95분 → 25분 / 커리큘럼 수작업 정리 회차당 10-15분 제거 / 청약철회 약관 법적 적합성 불안 해소"
+      },
+      { screen: "09-공개모집.png", screenName: "W9. 공개 소개페이지 (AI 자동 보강)",
+        subtitle: "헤드라인·이런 분께 추천·커리큘럼 표·회차 일정·강사 소개·환불 정책 자동 구성",
+        why: "AI가 일정+커리큘럼+선택된 강사 프로필 컨텍스트를 활용해 풍부한 소개페이지 3안을 비동기 생성. 강사는 검토·미세 수정 후 공개.",
+        values: ["커리큘럼 표 자동 렌더링 (면책 문구 포함)", "강사 소개 카드 자동 포함 (만족도 출처 표기)", "AI 생성 라벨 자동 삽입"],
+        ufrs: ["CRS-020", "AI-080", "ONB-080"],
+        painRelease: "노션·캔바·워드프레스 4개 도구 → 단일 화면 자동 생성"
+      }
+    ]
+  },
+  {
+    id: "F2", title: "수강 신청·입금 확인",
+    icon: "💳",
+    steps: [
+      { screen: "09-공개모집.png", screenName: "W9. 공개 강의 소개 페이지",
+        subtitle: "수강생 진입 — AI 라벨·환불 정책·의무 게시 6종으로 신뢰감 시각화",
+        why: "수강생이 처음 만나는 화면. 무통장 입금이라는 약한 결제 수단의 불안을 디자인으로 보완.",
+        values: ["진행률 + D-Day로 FOMO 자극", "RefundPolicyCard로 청약철회 명시", "의무 게시 6종 푸터", "Sticky CTA 신청 버튼"],
+        ufrs: ["CRS-020", "CRS-030", "ENR-010"]
+      },
+      { screen: "10-신청폼.png", screenName: "W10. 신청 폼 (3단계)",
+        subtitle: "기본 정보 → 6종 분리 동의 + 라이브 동의 → 5분 좌석 점유",
+        why: "전자상거래법 6종 동의를 분리 체크하고 만 13세 검증·국외이전 명세를 명시. 좌석 점유 락으로 정원 사고 방지.",
+        values: ["6종 분리 동의 (전상법 준수)", "라이브 녹화·STT 동의 분리", "좌석 5분 점유 락", "만 13세 검증"],
+        ufrs: ["ENR-010", "LIV-080"]
+      },
+      { screen: "01-홈.png", screenName: "W1. 강사 콕핏",
+        subtitle: "D-Day 기준 자동 정렬된 오늘의 액션 카드 — 입금 확정 대기 4건 노출",
+        why: "이전에는 토스 법인앱을 하루 5-7회 새로고침. 강사가 콕핏에 진입하기만 하면 처리할 액션이 카운트로 명시.",
+        values: ["D-Day 자동 정렬", "실시간 SSE 이벤트 피드", "운영 지표 4종 한눈에", "감정 1점 → 명확한 할 일로 전환"],
+        ufrs: ["COC-010", "COC-020", "COC-030"],
+        painRelease: "야간 은행앱 확인 불안 해소 / 정체성 충돌 진앙지 1점 → 4점 회복"
+      },
+      { screen: "04-강의상세.png", screenName: "W4. 강의 상세 — 모집 탭",
+        subtitle: "AI 매칭 근거 1줄 + Swipe-to-Confirm (햅틱) — 강좌당 5-10시간 → 30초",
+        why: "거래내역 자동 import + LLM 매칭 근거 표시. 의심·불안을 제거하고 1클릭(또는 스와이프)으로 확정.",
+        values: ["AI 매칭 근거 노출 (의심 제거)", "Swipe-to-Confirm 햅틱 (확정 감각)", "한 번에 N건 일괄 확정", "자동 안내+디스코드 초대 발송"],
+        ufrs: ["ENR-030a-d", "ENR-040", "AI-010", "LIV-080"],
+        painRelease: "★최우선★ 5-10시간 → 30초 / 디스코드 초대 누락 클레임 해소"
+      }
+    ]
+  },
+  {
+    id: "F3", title: "라이브 진행·출결 체크",
+    icon: "🎥",
+    steps: [
+      { screen: "01-홈.png", screenName: "W1. 강사 콕핏",
+        subtitle: "라이브 시작 D-1 — 리마인더 자동 예약 완료 안내",
+        why: "이전에는 D-1 리마인더를 강사가 직접 기억해서 보냈음(2회차 리마인더 누락 → 노쇼 3명 사고). 자동 예약.",
+        values: ["D-1 자동 리마인더 예약", "라이브 시작 15분 전 푸시", "Zoom 입장 링크 카드", "노쇼 감소"],
+        ufrs: ["LIV-010", "LIV-020", "COC-030"]
+      },
+      { screen: "07-출결체크.png", screenName: "W7. 회차 출결 체크",
+        subtitle: "라이브 종료 직후 — Zoom 출결 자동 수집 완료, 1탭 보정만",
+        why: "이전에는 Zoom CSV → 엑셀 회차당 30-40분. Zoom 웹훅으로 자동 수집되고 지각 보정은 1탭으로 끝.",
+        values: ["Zoom 웹훅 출결 자동 수집", "지각 1탭 보정 (강사 재량)", "결석자 녹화본 자동 발송", "중도 입장 분쟁 0건"],
+        ufrs: ["LIV-030", "LIV-040", "LIV-070"],
+        painRelease: "회차당 30-40분 → 2분 / 중도 입장 합산 분쟁 해소"
+      }
+    ]
+  },
+  {
+    id: "F4", title: "수료 산정·수료증 발급",
+    icon: "🎓",
+    steps: [
+      { screen: "06-수강생상세.png", screenName: "W6. 수강생 상세 (수료 진행 안내)",
+        subtitle: "AttendanceCell 4종 + 출석률 79.5% 경계값 격려",
+        why: "수료 기준 경계값(79.5%)에 대한 강사의 재량 고민 30분을 1탭으로 단축. 수강생도 마지막 회차 출석 필요 안내.",
+        values: ["회차별 출결 셀 시각화", "수료 기준 진행 안내", "감정 저점 UX 격려 메시지", "강사 재량 카드 1탭 결정"],
+        ufrs: ["LIV-030", "LIV-040", "LIV-050"]
+      },
+      { screen: "04-강의상세.png", screenName: "W4. 강의 상세 (수료 탭)",
+        subtitle: "강사 로고·서명 자동 적용 PDF 일괄 발급 → 디스코드 권한 자동 부여 → Confetti 격려",
+        why: "이전에는 캔바에서 20명 한 명씩 이름 바꿔 1-2시간 + 오타 재발급 2건. 일괄 PDF로 5분 단축 + 자존감 회복.",
+        values: ["일괄 PDF (강사 브랜드 자동)", "디스코드 권한 자동 부여", "Confetti 격려 (1h → 5분)", "면책 문구 자동 삽입"],
+        ufrs: ["LIV-050", "LIV-060", "LIV-080", "ONB-060"],
+        painRelease: "55분 → 5분 / 캔바 노가다 + 이름 오타 사고 해소 / 디자인 노동 자존감 회복"
+      }
+    ]
+  },
+  {
+    id: "F5", title: "환불·청약철회",
+    icon: "↩️",
+    steps: [
+      { screen: "05-수강생목록.png", screenName: "W5. 수강생 목록",
+        subtitle: "환불 진행 수강생 카드에 즉시 액션 버튼 노출",
+        why: "환불 진행은 시간 민감 액션. 강사가 검색·필터링 없이 환불 카드를 바로 인지할 수 있게 강조.",
+        values: ["환불 상태 빨강 칩", "카드 즉시 액션 버튼", "Cmd+K 검색", "5종 상태 필터"],
+        ufrs: ["ENR-080", "ENR-070"]
+      },
+      { screen: "06-수강생상세.png", screenName: "W6. 수강생 상세 — 환불 처리",
+        subtitle: "Confirmation Modal '되돌릴 수 없음' + Saga 보상 자동 (결제·디스코드·알림)",
+        why: "환불은 비가역 액션. 강사 실수 방지를 위해 Confirmation 후 Saga로 결제 취소·디스코드 권한 회수·알림 발송 자동.",
+        values: ["Confirmation Modal", "Saga 보상 자동", "청약철회 7일 자동 판정", "강사·수강생 양측 영수증"],
+        ufrs: ["ENR-070", "SAG-010", "SAG-020"],
+        painRelease: "환불 처리 누락·실수 0건"
+      }
+    ]
+  }
+];
+
+// 평탄화: 전체 스텝을 순서대로
+const ALL_STEPS = [];
+FLOWS.forEach(f => f.steps.forEach((s, idx) => ALL_STEPS.push({ ...s, flowId: f.id, flowTitle: f.title, flowIcon: f.icon, stepIdx: idx + 1, totalInFlow: f.steps.length })));
+
+let currentIdx = 0;
+
+function renderSidebar() {
+  const root = document.getElementById("flows");
+  root.innerHTML = FLOWS.map(f => `
+    <div class="flow-group">
+      <div class="flow-title" data-flow="${f.id}">
+        <span class="flow-num">${f.id.slice(1)}</span>
+        <span>${f.icon} ${f.title}</span>
+      </div>
+      <ol class="step-list">
+        ${f.steps.map((s, i) => {
+          const globalIdx = ALL_STEPS.findIndex(x => x.flowId === f.id && x.stepIdx === i + 1);
+          return `<li class="step-item" data-idx="${globalIdx}">
+            <span class="step-num">${i + 1}.</span>
+            <span>${s.screenName.split(".")[0]}</span>
+          </li>`;
+        }).join("")}
+      </ol>
+    </div>
+  `).join("");
+  root.querySelectorAll(".step-item").forEach(el => {
+    el.addEventListener("click", () => { currentIdx = parseInt(el.dataset.idx, 10); update(); });
+  });
+}
+
+function update() {
+  const s = ALL_STEPS[currentIdx];
+  document.getElementById("screen-img").src = "screenshots/" + s.screen;
+  document.getElementById("screen-img").alt = s.screenName;
+  document.getElementById("sub-num").textContent = `${s.flowId}-${s.stepIdx}`;
+  document.getElementById("sub-text").textContent = s.subtitle;
+  document.getElementById("flow-badge").textContent = `${s.flowIcon} ${s.flowTitle} (${s.stepIdx}/${s.totalInFlow})`;
+  document.getElementById("step-title").textContent = s.screenName;
+  document.getElementById("step-screen").textContent = `자막: ${s.subtitle}`;
+  document.getElementById("step-why").textContent = s.why;
+  document.getElementById("step-values").innerHTML = s.values.map(v => `<li>${v}</li>`).join("");
+  document.getElementById("step-ufrs").innerHTML = s.ufrs.map(u => `<span class="ufr-tag">UFR-${u}</span>`).join("");
+  const pr = document.getElementById("step-painrelease");
+  if (s.painRelease) {
+    pr.hidden = false;
+    document.getElementById("step-painrelease-text").textContent = s.painRelease;
+  } else {
+    pr.hidden = true;
+  }
+  document.getElementById("progress-text").textContent = `${currentIdx + 1} / ${ALL_STEPS.length}`;
+  document.querySelectorAll(".step-item").forEach((el, i) => {
+    el.classList.toggle("active", parseInt(el.dataset.idx, 10) === currentIdx);
+  });
+  document.querySelectorAll(".flow-title").forEach(el => {
+    el.classList.toggle("active", el.dataset.flow === s.flowId);
+  });
+  document.getElementById("screen").scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function nextStep() { currentIdx = Math.min(currentIdx + 1, ALL_STEPS.length - 1); update(); }
+function prevStep() { currentIdx = Math.max(currentIdx - 1, 0); update(); }
+document.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowRight" || e.key === " ") nextStep();
+  if (e.key === "ArrowLeft") prevStep();
+});
+
+renderSidebar();
+update();
+</script>
+</body>
+</html>

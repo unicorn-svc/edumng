@@ -1,0 +1,40 @@
+@startuml
+!theme mono
+
+title edumng-svc - 강좌 등록 소개페이지
+
+participant "CourseController" as ctrl
+participant "CourseService" as svc
+participant "PolicySnapshotService" as policy
+participant "AIClient(E)" as ai
+participant "CourseRepository" as repo
+participant "OutboxPublisher" as outbox
+database "edumng DB" as db
+database "Redis Cache(E)" as cache
+queue "Event Backbone(E)" as event
+
+-> ctrl : 강좌 통합 등록 요청
+activate ctrl
+ctrl -> svc : 강좌 생성 처리
+activate svc
+svc -> policy : 약관·강사 프로필 스냅샷 생성
+policy -> db : 최신 약관·프로필 조회
+db --> policy : 스냅샷 원본 반환
+policy --> svc : 스냅샷 반환
+svc -> ai : 커리큘럼 엑셀 파싱 요청
+ai --> svc : 구조화 커리큘럼 반환
+svc -> ai : 소개페이지 초안 생성 요청
+ai --> svc : 초안 생성 접수
+svc -> repo : 강좌·회차·스냅샷 저장
+repo -> db : 강좌와 회차 정보 저장
+db --> repo : 저장 결과
+svc -> cache : 강좌 검토 대기 카드 캐시 갱신
+svc -> outbox : CoursePublished 이벤트 적재
+outbox -> db : Outbox 이벤트 저장
+outbox ->> event : 이벤트 발행 예약
+svc --> ctrl : 강좌 등록 결과
+deactivate svc
+ctrl --> : 강좌 등록 응답
+deactivate ctrl
+
+@enduml

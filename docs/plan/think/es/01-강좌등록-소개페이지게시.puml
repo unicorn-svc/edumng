@@ -1,0 +1,58 @@
+@startuml
+!theme mono
+title 01. 강좌 등록·소개페이지 게시 (여정 1단계 / 감정 3)
+
+actor "강사" as instructor
+participant "강좌업무" as course
+participant "컴플라이언스업무" as comply
+participant "공지업무" as notify
+participant "(E)통신판매업 신고 안내" as ftc
+participant "(E)검색엔진(SEO)" as seo
+participant "AI업무 (ai-svc)" as ai
+
+' 13-3 반영: AI 소개페이지 생성(AI 기회 2) / 청약철회 예외 사전동의(DE 의견 2) / 수료 기준 강좌별 정의(DE 의견 6) / 강사 브랜드 자산 선조건(FE 의견 7)
+
+instructor -> course : [커맨드] 강좌 메타 입력 요청\n[데이터] (강좌명, 회차, 정원, 가격, 일정, 커리큘럼, 수료 기준 가중치, 청약철회 예외 사전동의 여부)
+activate course
+
+course -> course : [정책/규칙] 정원·Early Bird·선착순 정책 검증
+course -> course : [정책/규칙] 강사 브랜드 자산 등록 여부 검증 (UF00 선조건)
+course -> course : [정책/규칙] 수료 기준 강좌별 정의 (출석률·과제·후기 가중치·녹화본 대체 인정률)
+
+' 13-3 AI 기회 2 반영: 소개페이지·약관·SEO 메타 LLM 생성 (3안 동시)
+course ->> ai : [커맨드] AI 소개페이지 초안 생성 요청 (3안)\n[데이터] (강좌 메타, 강사 톤앤매너 샘플)
+ai -->> course : [이벤트] 소개페이지 3안 생성됨\n[데이터] (헤드라인·약관 초안·SEO 메타)
+course --> instructor : [이벤트] AI 초안 카드 노출됨 ([감정 보완] 등록 90분 → 15분)
+instructor -> course : [커맨드] 초안 선택·수정 (또는 직접 작성)
+
+course -> comply : [커맨드] 약관·통신판매업 정보 자동 생성 요청\n[데이터] (사업자정보, 환불정책 템플릿)
+activate comply
+
+comply -> comply : [정책/규칙] 청약철회 7일 약관 적용 (전자상거래법 17조)
+comply -> comply : [정책/규칙] 디지털 콘텐츠 청약철회 예외 사전동의 정책 적용 (콘텐츠산업진흥법 27조)
+comply -> comply : [정책/규칙] 개인정보 처리방침 자동 생성 + 국외이전 수탁자(Zoom/디스코드) 자동 삽입
+comply -> ftc : [커맨드] 통신판매업 신고번호 형식 검증\n[데이터] (강사 신고번호)
+ftc --> comply : [이벤트] 신고번호 유효 확인됨
+comply --> course : [이벤트] 약관·정책 자동 생성됨
+deactivate comply
+
+course -> course : [이벤트] 강좌 등록됨
+course -> course : [이벤트] 수료 기준 정의 적재됨 (UF06 참조)
+course -> seo : [커맨드] OG 메타·SEO 색인 요청\n[데이터] (강좌 URL, OG 이미지, 메타 태그)
+seo --> course : [이벤트] 색인 등록됨
+
+course -> notify : [커맨드] 소개페이지 게시 발화\n[데이터] (강좌 URL, 공유 카드)
+activate notify
+notify -> notify : [이벤트] 소개페이지 공개됨
+notify --> instructor : [이벤트] 공유 가능 URL·OG 카드 안내됨
+deactivate notify
+
+course --> instructor : [이벤트] 강좌 게시 완료됨\n[데이터] (강좌 URL, 단축링크)
+deactivate course
+
+note over instructor, notify
+  [감정 보완] 감정 3점 단계 — 청약철회 약관 법적 적합성 불안 해소를 위해
+  컴플라이언스 자동 생성·통신판매업 번호 검증으로 강사 부담 제거
+end note
+
+@enduml

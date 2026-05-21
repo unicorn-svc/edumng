@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>후기·SNS 카드 · edumng</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<style>
+  /* 후기 페이지 전용 스타일 */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .summary-cell {
+    background: var(--color-surface);
+    border-radius: 8px;
+    padding: 10px 8px;
+    text-align: center;
+  }
+  .summary-cell .num { font-size: 18px; font-weight: 700; }
+  .summary-cell .lbl { font-size: 11px; color: var(--color-text-secondary); margin-top: 2px; }
+
+  .filter-chips { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .chip {
+    border: 1px solid var(--color-border);
+    background: #fff;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .chip.active {
+    background: var(--color-primary);
+    color: #fff;
+    border-color: var(--color-primary);
+  }
+
+  .review-item {
+    background: #fff;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 8px;
+  }
+  .review-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .review-author { font-weight: 600; font-size: 13px; }
+  .review-stars { color: #f5a623; font-size: 13px; }
+  .review-body { font-size: 14px; line-height: 1.5; }
+  .review-tags { margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
+  .ai-tag {
+    background: #eef4ff;
+    color: #3754d4;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 11px;
+  }
+  .ai-tag.neg { background: #fff0f0; color: #d63a3a; }
+  .ai-tag.neu { background: #f1f1f1; color: #666; }
+
+  .checkmark-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+  }
+  .checkmark-line input { margin: 0; }
+
+  /* SNS 카드 생성 영역 */
+  .sns-section {
+    background: linear-gradient(135deg, #f4f0ff 0%, #fff5e6 100%);
+    border-radius: 12px;
+    padding: 14px;
+    margin-top: 16px;
+  }
+  .sns-section h2 { margin: 0 0 4px 0; font-size: 16px; }
+  .sns-section .desc { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 12px; }
+
+  .quota-banner {
+    background: #fff;
+    border: 1px dashed #c9a0ff;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .quota-banner .free { color: #7b3ff2; font-weight: 600; }
+
+  .card-templates {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .tpl {
+    aspect-ratio: 1 / 1;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 8px;
+    color: #fff;
+    font-weight: 700;
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+  }
+  .tpl.t1 { background: linear-gradient(135deg, #6a5cff, #b14bff); }
+  .tpl.t2 { background: linear-gradient(135deg, #ff6a6a, #ffae3d); }
+  .tpl.t3 { background: linear-gradient(135deg, #1eb89b, #2c5cdc); }
+  .tpl.active { border-color: #222; outline: 2px solid #fff; }
+  .tpl .tpl-label {
+    background: rgba(0,0,0,0.25);
+    border-radius: 4px;
+    padding: 2px 4px;
+    font-size: 10px;
+    align-self: flex-start;
+  }
+  .tpl .tpl-quote {
+    font-size: 10px;
+    line-height: 1.3;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+  }
+
+  .copy-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .copy-card {
+    background: #fff;
+    border-radius: 8px;
+    padding: 10px;
+    border: 1px solid var(--color-border);
+  }
+  .copy-card .copy-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--color-text-secondary);
+    margin-bottom: 4px;
+  }
+  .copy-card .copy-text { font-size: 13px; line-height: 1.5; }
+  .copy-card .copy-actions { margin-top: 6px; display: flex; gap: 6px; }
+  .copy-card .copy-actions button {
+    flex: 1;
+    border: 1px solid var(--color-border);
+    background: #fff;
+    border-radius: 6px;
+    padding: 6px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .copy-card .copy-actions button.primary {
+    background: var(--color-primary);
+    color: #fff;
+    border-color: var(--color-primary);
+  }
+
+  .sns-cta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+<main id="app">
+  <section class="page-section">
+    <button class="btn-text" onclick="back()">← 뒤로</button>
+    <h1 class="page-title">후기·SNS 카드</h1>
+    <p class="page-subtitle">AI 자동화 기초 4기 · 수료자 18명 / 응답 <strong>12건</strong></p>
+
+    <div class="summary-grid">
+      <div class="summary-cell"><div class="num">12</div><div class="lbl">총 응답</div></div>
+      <div class="summary-cell"><div class="num">4.8</div><div class="lbl">평균 별점</div></div>
+      <div class="summary-cell"><div class="num" style="color:#1eb89b">10</div><div class="lbl">긍정</div></div>
+      <div class="summary-cell"><div class="num" style="color:#d63a3a">1</div><div class="lbl">부정</div></div>
+    </div>
+
+    <h2 class="section-title">후기 목록 (AI 자동 분류)</h2>
+    <div class="filter-chips" role="tablist" aria-label="후기 분류 필터">
+      <button class="chip active" data-filter="all">전체 12</button>
+      <button class="chip" data-filter="pos">긍정 10</button>
+      <button class="chip" data-filter="neu">중립 1</button>
+      <button class="chip" data-filter="neg">부정 1</button>
+    </div>
+    <div id="review-list" aria-live="polite"></div>
+
+    <!-- SNS 카드 생성 영역 -->
+    <section class="sns-section" aria-labelledby="sns-title">
+      <h2 id="sns-title">📸 SNS 홍보 카드 만들기</h2>
+      <div class="desc">선택한 후기에서 AI가 핵심 문장을 뽑아 카드 이미지와 카피 3안을 자동 생성</div>
+
+      <div class="quota-banner">
+        <span>이번 달 무료 카드 발급 가능</span>
+        <span class="free">1 / 1회 무료</span>
+      </div>
+
+      <div style="font-size:12px; color:var(--color-text-secondary); margin-bottom:6px;">① 카드 디자인 선택</div>
+      <div class="card-templates" role="radiogroup" aria-label="카드 템플릿 선택">
+        <div class="tpl t1 active" role="radio" aria-checked="true" data-tpl="1">
+          <span class="tpl-label">보라톤</span>
+          <span class="tpl-quote">"매일 1시간이 바뀐<br>실전 자동화 강의"</span>
+        </div>
+        <div class="tpl t2" role="radio" aria-checked="false" data-tpl="2">
+          <span class="tpl-label">웜톤</span>
+          <span class="tpl-quote">"실무에 바로<br>적용되는 4주"</span>
+        </div>
+        <div class="tpl t3" role="radio" aria-checked="false" data-tpl="3">
+          <span class="tpl-label">쿨톤</span>
+          <span class="tpl-quote">"강사의 빠른<br>피드백이 최고"</span>
+        </div>
+      </div>
+
+      <div style="font-size:12px; color:var(--color-text-secondary); margin-bottom:6px;">② AI 추천 카피 (3안)</div>
+      <div class="copy-list" id="copy-list"></div>
+
+      <div class="sns-cta">
+        <button class="btn btn-secondary" onclick="previewCard()">🔍 미리보기</button>
+        <button class="btn btn-primary" onclick="generateCard()">✨ 카드 만들기 (무료 1회)</button>
+      </div>
+    </section>
+  </section>
+</main>
+<script src="common.js"></script>
+<script>
+// 후기 샘플 데이터 (페이지 내부 정의 — common.js 영향 없음)
+const REVIEWS = [
+  { id:1, author:"김OO", stars:5, sentiment:"pos",
+    body:"매일 1시간씩 4주 투자했더니 업무 자동화 스크립트 3개를 직접 만들었어요. 강사님 피드백이 빠른 게 최고!",
+    tags:["실무 적용","피드백 빠름"] },
+  { id:2, author:"이OO", stars:5, sentiment:"pos",
+    body:"챕터별 과제가 부담 적당하고, 디스코드에서 동기들과 같이 풀어가는 게 좋았습니다.",
+    tags:["과제 적정","커뮤니티"] },
+  { id:3, author:"박OO", stars:5, sentiment:"pos",
+    body:"실무에 바로 적용 가능한 사례 중심이라 회사 가서 그대로 써먹고 있습니다.",
+    tags:["실무 적용"] },
+  { id:4, author:"최OO", stars:4, sentiment:"pos",
+    body:"녹화본 다시보기가 정말 도움됐어요. 라이브 놓쳐도 따라잡을 수 있어서 좋았습니다.",
+    tags:["녹화본"] },
+  { id:5, author:"정OO", stars:5, sentiment:"pos",
+    body:"코드 한 줄도 모르던 제가 4주 만에 GPT API 호출하고 있어요. 진짜 신기.",
+    tags:["입문 친화"] },
+  { id:6, author:"한OO", stars:5, sentiment:"pos",
+    body:"강의 끝나고 Q&A 시간이 너무 알찼습니다. 사실 본 강의보다 Q&A가 더 좋았어요.",
+    tags:["Q&A","피드백 빠름"] },
+  { id:7, author:"오OO", stars:5, sentiment:"pos",
+    body:"가격 대비 만족도 최고. 7만원대에 이 정도 밀도는 어디서도 못 봤어요.",
+    tags:["가성비"] },
+  { id:8, author:"서OO", stars:4, sentiment:"pos",
+    body:"실습 자료가 깔끔하게 정리돼 있어서 복습이 수월했습니다.",
+    tags:["자료 정리"] },
+  { id:9, author:"강OO", stars:5, sentiment:"pos",
+    body:"동기들과 함께한 디스코드 채팅이 큰 동기부여가 됐어요. 혼자였으면 못 끝냈을 듯.",
+    tags:["커뮤니티"] },
+  { id:10, author:"임OO", stars:5, sentiment:"pos",
+    body:"4주가 너무 짧게 느껴졌어요. 심화과정도 나오면 바로 신청합니다!",
+    tags:["재구매 의향"] },
+  { id:11, author:"윤OO", stars:3, sentiment:"neu",
+    body:"내용은 좋았는데 진도가 약간 빨랐어요. 입문자에게는 보충자료가 더 있으면 좋겠습니다.",
+    tags:["진도 빠름"] },
+  { id:12, author:"문OO", stars:2, sentiment:"neg",
+    body:"라이브 시간이 평일 저녁이라 야근하는 날엔 참석이 어려웠어요. 주말반도 있으면 좋겠습니다.",
+    tags:["시간대 불편"] },
+];
+
+// AI가 후기에서 뽑아낸 카피 3안 (LLM 생성 시뮬레이션)
+const AI_COPIES = [
+  { tone:"감성", text:"\"매일 1시간이 바뀐 4주\" — 코드 한 줄 모르던 수강생이 4주 만에 자동화 스크립트를 만들기까지. AI 업무자동화 5기 모집 중. #직장인성장" },
+  { tone:"실용", text:"수강 후기 평균 4.8★ / 재구매 의향 다수. 7만원대 4회차로 GPT API·자동화 실무 체득. AI 업무자동화 5기 Early Bird 모집 중 (~D-12)." },
+  { tone:"통계", text:"4기 수료자 18명 · 후기 12건 · 긍정 응답 83%. 강사 피드백 빠름·실무 적용 가능이 핵심 키워드. 5기 모집 마감 D-12." },
+];
+
+function onReady() {
+  mountShell({ activeTab: "stats" });
+  renderReviews("all");
+  renderCopies();
+
+  // 필터 칩
+  document.querySelectorAll(".chip").forEach(c => {
+    c.addEventListener("click", () => {
+      document.querySelectorAll(".chip").forEach(x => x.classList.remove("active"));
+      c.classList.add("active");
+      renderReviews(c.dataset.filter);
+    });
+  });
+
+  // 템플릿 선택
+  document.querySelectorAll(".tpl").forEach(t => {
+    t.addEventListener("click", () => {
+      document.querySelectorAll(".tpl").forEach(x => {
+        x.classList.remove("active");
+        x.setAttribute("aria-checked", "false");
+      });
+      t.classList.add("active");
+      t.setAttribute("aria-checked", "true");
+    });
+  });
+}
+
+function renderReviews(filter) {
+  const list = filter === "all" ? REVIEWS : REVIEWS.filter(r => r.sentiment === filter);
+  const sentLabel = { pos:"긍정", neu:"중립", neg:"부정" };
+  const sentClass = { pos:"", neu:"neu", neg:"neg" };
+  document.getElementById("review-list").innerHTML = list.map(r => `
+    <div class="review-item">
+      <div class="review-head">
+        <div>
+          <span class="review-author">${r.author}</span>
+          <span class="review-stars">${"★".repeat(r.stars)}${"☆".repeat(5-r.stars)}</span>
+        </div>
+        <span class="ai-tag ${sentClass[r.sentiment]}">AI: ${sentLabel[r.sentiment]}</span>
+      </div>
+      <div class="review-body">${r.body}</div>
+      <div class="review-tags">
+        ${r.tags.map(t => `<span class="ai-tag">#${t}</span>`).join("")}
+      </div>
+      <label class="checkmark-line">
+        <input type="checkbox" ${r.sentiment === "pos" ? "checked" : ""}>
+        SNS 카드에 사용
+      </label>
+    </div>
+  `).join("");
+}
+
+function renderCopies() {
+  document.getElementById("copy-list").innerHTML = AI_COPIES.map((c, i) => `
+    <div class="copy-card">
+      <div class="copy-head">
+        <span>안 ${i+1} · ${c.tone}형</span>
+        <span>${c.text.length}자</span>
+      </div>
+      <div class="copy-text">${c.text}</div>
+      <div class="copy-actions">
+        <button onclick="navigator.clipboard.writeText(${JSON.stringify(c.text)}); toast('카피 복사됨')">📋 복사</button>
+        <button class="primary" onclick="toast('이 카피로 카드 생성')">✓ 선택</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function previewCard() {
+  toast("카드 미리보기 (1080×1080 PNG)");
+}
+
+function generateCard() {
+  toast("SNS 카드 생성 완료 · 인스타·디스코드 공유 준비됨");
+}
+</script>
+</body>
+</html>

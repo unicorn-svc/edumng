@@ -1,0 +1,108 @@
+@startuml
+!theme mono
+title 03. 무통장 입금 자동 매칭·1클릭 확정 (여정 3단계 / 감정 1 ★ 최저점)
+
+actor "수강생" as student
+actor "강사" as instructor
+participant "입금매칭업무" as match
+participant "모집업무" as recruit
+participant "이벤트체인업무" as chain
+participant "공지업무" as notify
+participant "증빙업무 (세무)" as tax
+participant "AI업무 (ai-svc)" as ai
+participant "(E)거래내역 게이트웨이 (오픈뱅킹/SaaS/수기 폴백)" as bankgw
+participant "(E)이메일/SMS" as msg
+
+' 13-3 반영: 2축 매칭(DE 의견 5) / 동명이인 충돌(QA 누락 2) / outbox(BE 의견 1) / 입금 접수 안내(SP 의견 2) / LLM 매칭 근거(AI 기회 1) / 3-tier 폴백(DE 의견 1) / 증빙 발행(DE 의견 4) / 카드 액션 키보드(FE 의견 3) / SSE-푸시 분리(FE 의견 2)
+
+student -> bankgw : 무통장 입금 실행 (앱 외부 동작)
+activate bankgw
+note right of bankgw
+  [정책/규칙] 3-tier 폴백: 오픈뱅킹 → 계좌통합 SaaS → 수기 입력
+  + 서명검증 + DLQ + 지수백오프 (1m/5m/30m/2h/24h) + Circuit Breaker
+end note
+bankgw ->> match : [이벤트] 거래내역 웹훅 수신됨\n[데이터] (입금자명, 금액, 시각, 거래ID, 은행ID)
+deactivate bankgw
+activate match
+
+match -> match : [정책/규칙] 멱등성 키 = sha256(bank_id + transaction_id + amount + timestamp_minute)
+match -> match : [정책/규칙] payment_inbox 적재 (단일 트랜잭션)
+match -> recruit : [커맨드] 신청자 명단 조회 (미확정 + 동일 강좌)
+recruit --> match : [데이터] (신청자명, 가족명의 후보, 법인명, 금액 정확도)
+
+' 13-3 반영 — DE 의견 5: 2축 매칭 (이름 유사도 × 금액 정확도)
+match -> match : [정책/규칙] 2축 매칭 (입금자명 유사도 × 금액 정확도)
+
+' 13-3 반영 — AI 기회 1: LLM 매칭 근거 생성
+match ->> ai : [커맨드] LLM 매칭 근거 생성 요청\n[데이터] (입금 정보, 후보 신청자 명단)
+ai -->> match : [이벤트] 매칭 근거 카드 생성됨\n[데이터] (근거 문장, 가족명의/오타거리 설명, 확신도)
+
+' 13-3 반영 — QA 누락 2: 동명이인 충돌 감지
+alt 동명이인 또는 1:N 충돌 감지
+    match -> match : [정책/규칙] 자동 확정 차단 → 수기 검토 큐
+    match --> instructor : [이벤트] 동명이인 충돌 카드 노출됨\n[데이터] (입금 시각·연락처 끝자리 등 디스앰비규에이션 보조)
+else 단일 후보
+    alt 금액 일치 + 유사도 ≥ 80%
+        match -> match : [이벤트] 자동 확정 후보 생성됨
+        match --> instructor : [이벤트] 1클릭 확정 카드 노출됨\n[데이터] (유사도 92%, LLM 근거)
+    else 금액 ±1,000원 허용 또는 50% ≤ 유사도 < 80%
+        match -> match : [이벤트] 검토 후보 생성됨
+        match --> instructor : [이벤트] 후보 카드 노출됨 (확정/거절/보류 + 키보드 단축키 Y/N/L)
+    else 금액 초과
+        match -> match : [이벤트] 환불 큐 등록됨 (초과분 환불)
+        match --> instructor : [이벤트] 초과 입금 정정 카드 노출됨
+    else 금액 부족
+        match -> notify : [커맨드] 부족 금액 보완 안내 발송
+        notify --> student : [이벤트] 보완 안내 수신됨
+    else 유사도 < 50%
+        match -> match : [이벤트] 수기 큐 등록됨
+        match --> instructor : [이벤트] 미매칭 알림 발생됨
+    end
+end
+
+' 13-3 반영 — SP 의견 2: 입금 접수 즉시 수강생 안내 (확정 전)
+match -> notify : [커맨드] 입금 접수 확인 안내 발송 (강사 확인 대기 중)
+notify --> student : [이벤트] 입금 접수 확인 수신됨 ([감정 보완] 침묵 구간 불안 해소)
+
+instructor -> match : [커맨드] 확정/거절/보류 결정\n[데이터] (거래ID, 결정값, 키보드 단축키 Y/N/L)
+match ->> ai : [이벤트] 매칭 피드백 적재됨 (학습 데이터)
+
+alt 확정
+    match -> match : [이벤트] 입금 확정됨
+    ' BE 의견 1: outbox 패턴
+    match -> match : [정책/규칙] event_outbox 적재 (단일 트랜잭션) → 비동기 발화
+    match ->> chain : [커맨드] 확정 이벤트 발화 (SSOT)\n[데이터] (수강생 ID, 강좌 ID, 확정시각)
+    activate chain
+    chain -> chain : [이벤트] 신청 확정 이벤트 게시됨
+
+    ' DE 의견 4: 증빙 발행 큐
+    chain ->> tax : [커맨드] 증빙 발행 큐 등록\n[데이터] (증빙 종류: 현금영수증/세금계산서/없음)
+    tax -->> chain : [이벤트] 증빙 발행 예약됨
+
+    chain -> notify : [커맨드] 확정 안내 발송
+    notify -> msg : [커맨드] 거래성 메시지 발송 (야간 21-08시 차단)
+    msg --> student : [이벤트] 확정 안내 수신됨
+
+    ' FE 의견 2: 푸시 채널 분리 (SSE 활성 / 푸시 백그라운드)
+    chain -->> instructor : [이벤트] 1클릭 확정 결과 푸시 (SSE 활성 시) 또는 푸시 알림 (백그라운드)
+    deactivate chain
+else 거절
+    match -> match : [이벤트] 확정 거절됨
+    match -> notify : [커맨드] 입금자 정보 확인 요청 발송
+    notify --> student : [이벤트] 정정 요청 수신됨 ([감정 보완] 친절 가이드 첨부)
+else 보류
+    match -> match : [이벤트] 보류 처리됨 ([감정 보완] 24시간 후 재알림)
+end
+
+deactivate match
+
+note over instructor
+  [감정 보완 — 감정 1점 최저점 대응]
+  · 유사도 근거 명시로 오결정 차단 (가족명의/오타거리)
+  · 스와이프 1초 처리로 영혼 소모 제거
+  · 거절 시 친절 가이드, 보류 시 자동 재알림 → 복구 경로 보장
+  · 야간 발송 차단 → 강사 야간 불안 해소
+  · 멱등성 키 → 중복 발송 사고 0건
+end note
+
+@enduml

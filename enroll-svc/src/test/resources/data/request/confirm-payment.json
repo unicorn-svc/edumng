@@ -1,0 +1,5 @@
+{
+  "instructorId": "test-instructor-01",
+  "idempotencyKey": "idempotency-confirm-test-match-01",
+  "memo": "테스트 입금 확정"
+}

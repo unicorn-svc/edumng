@@ -1,0 +1,39 @@
+@startuml
+!theme mono
+
+title enroll-svc - 수강신청 접수
+
+participant "EnrollmentController" as ctrl
+participant "EnrollmentService" as svc
+participant "SeatLockService" as lock
+participant "ConsentValidator" as consent
+participant "EnrollmentRepository" as repo
+participant "OutboxPublisher" as outbox
+database "enroll DB" as db
+database "Redis Cache(E)" as cache
+queue "Event Backbone(E)" as event
+
+-> ctrl : 수강 신청 요청
+activate ctrl
+ctrl -> svc : 신청 접수 처리
+activate svc
+svc -> consent : 6종 동의와 라이브 동의 검증
+consent --> svc : 검증 결과
+svc -> lock : 좌석 점유 락 요청
+lock -> cache : 정원·대기열 원자 갱신
+cache --> lock : 좌석 또는 대기 순번 반환
+lock --> svc : 좌석 점유 결과
+svc -> repo : 신청 정보 저장 요청
+repo -> db : 신청·동의·좌석 상태 저장
+db --> repo : 저장 결과
+repo --> svc : 신청 식별자 반환
+svc -> outbox : EnrollmentSubmitted 이벤트 적재
+outbox -> db : Outbox 이벤트 저장
+db --> outbox : 저장 결과
+outbox ->> event : 이벤트 발행 예약
+svc --> ctrl : 신청 완료 정보
+deactivate svc
+ctrl --> : 신청 완료 응답
+deactivate ctrl
+
+@enduml

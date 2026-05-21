@@ -1,0 +1,929 @@
+openapi: 3.0.3
+info:
+  title: edumng-svc API
+  version: 1.0.0
+  description: 온보딩, 강좌, 라이브, 출결, 수료, 구독, 알림, 콕핏, Saga 계약
+servers:
+  - url: http://localhost:8081
+    description: 로컬 개발 서버 (호스트만 명시, API 버전 prefix는 paths에 포함)
+  - url: https://mock.swaggerhub.com/edumng/edumng-svc/1.0.0
+    description: SwaggerHub Mock Server
+security:
+  - bearerAuth: []
+tags:
+  - name: Onboarding
+  - name: Course
+  - name: Live
+  - name: Completion
+  - name: Subscription
+  - name: Notification
+  - name: Cockpit
+  - name: Saga
+  - name: Webhook
+paths:
+  /api/v1/onboarding/instructors:
+    post:
+      summary: 강사 온보딩 정보 저장
+      operationId: saveInstructorOnboarding
+      x-user-story:
+        - UFR-ONB-010
+        - UFR-ONB-020
+        - UFR-ONB-030
+        - UFR-ONB-040
+        - UFR-ONB-050
+        - UFR-ONB-060
+        - UFR-ONB-070
+        - UFR-ONB-080
+        - UFR-ONB-090
+      x-controller: InstructorOnboardingController
+      tags:
+        - Onboarding
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstructorOnboardingRequest'
+      responses:
+        '201':
+          description: 온보딩 저장 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstructorOnboardingResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/courses:
+    post:
+      summary: 강좌·회차·커리큘럼 통합 등록
+      operationId: createCourse
+      x-user-story:
+        - UFR-CRS-010
+        - UFR-CRS-020
+        - UFR-AI-080
+      x-controller: CourseController
+      tags:
+        - Course
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCourseRequest'
+      responses:
+        '201':
+          description: 강좌 등록 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateCourseResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/courses/{courseId}/zoom-meetings:
+    post:
+      summary: 회차별 Zoom 미팅·고유 입장 링크 생성
+      operationId: createZoomMeetings
+      x-user-story:
+        - UFR-LIV-010
+        - UFR-LIV-020
+      x-controller: LiveMeetingController
+      tags:
+        - Live
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateZoomMeetingsRequest'
+      responses:
+        '202':
+          description: 미팅 생성 접수
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateZoomMeetingsResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/webhooks/zoom/attendance:
+    post:
+      summary: Zoom 출결 웹훅 수신
+      operationId: receiveZoomAttendanceWebhook
+      x-user-story:
+        - UFR-LIV-030
+      x-controller: ZoomAttendanceWebhookController
+      tags:
+        - Webhook
+      security:
+        - webhookSignature: []
+      parameters:
+        - name: X-Zoom-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          example: v0=9d91...
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ZoomAttendanceWebhookRequest'
+      responses:
+        '202':
+          description: 웹훅 접수 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookAcceptedResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/courses/{courseId}/completion-calculations:
+    post:
+      summary: 수료 기준 계산과 수료증 발급 요청
+      operationId: calculateCompletion
+      x-user-story:
+        - UFR-LIV-050
+        - UFR-LIV-060
+        - UFR-LIV-080
+      x-controller: CompletionController
+      tags:
+        - Completion
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompletionCalculationRequest'
+      responses:
+        '202':
+          description: 수료 산정과 수료증 발급 접수
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompletionCalculationResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/subscriptions/usage-check:
+    post:
+      summary: 강좌 등록 전 구독 플랜 한도 검증
+      operationId: checkSubscriptionUsage
+      x-user-story:
+        - UFR-SUB-010
+      x-controller: SubscriptionController
+      tags:
+        - Subscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscriptionUsageCheckRequest'
+      responses:
+        '200':
+          description: 사용 가능 여부 반환
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionUsageCheckResponse'
+  /api/v1/subscriptions/payments:
+    post:
+      summary: 유료 플랜 결제 생성
+      operationId: createSubscriptionPayment
+      x-user-story:
+        - UFR-SUB-010
+        - UFR-SUB-020
+        - UFR-SUB-030
+      x-controller: SubscriptionPaymentController
+      tags:
+        - Subscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSubscriptionPaymentRequest'
+      responses:
+        '200':
+          description: 플랜 변경 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateSubscriptionPaymentResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/notifications:
+    post:
+      summary: 다채널 알림 발송 요청
+      operationId: requestNotification
+      x-user-story:
+        - UFR-NTF-010
+        - UFR-NTF-020
+        - UFR-NTF-030
+        - UFR-NTF-040
+      x-controller: NotificationController
+      tags:
+        - Notification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationRequest'
+      responses:
+        '202':
+          description: 발송 요청 접수
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+  /api/v1/cockpit/summary:
+    get:
+      summary: 강사 콕핏 1뷰 요약 조회
+      operationId: getCockpitSummary
+      x-user-story:
+        - UFR-COC-010
+        - UFR-COC-040
+      x-controller: CockpitController
+      tags:
+        - Cockpit
+      parameters:
+        - name: instructorId
+          in: query
+          required: true
+          schema:
+            type: string
+          example: inst_yet_001
+        - name: courseId
+          in: query
+          required: false
+          schema:
+            type: string
+          example: crs_202606_ai_auto
+      responses:
+        '200':
+          description: 콕핏 카드 요약 반환
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CockpitSummaryResponse'
+  /api/v1/cockpit/events:
+    get:
+      summary: 콕핏 카드 단위 SSE 갱신 스트림
+      operationId: streamCockpitEvents
+      x-user-story:
+        - UFR-COC-030
+      x-controller: CockpitEventController
+      tags:
+        - Cockpit
+      parameters:
+        - name: instructorId
+          in: query
+          required: true
+          schema:
+            type: string
+          example: inst_yet_001
+      responses:
+        '200':
+          description: SSE 이벤트 스트림
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                example: "event: cockpit-card-updated\ndata: {\"card\":\"payment-match\",\"count\":2}\n\n"
+  /api/v1/sagas/{sagaId}:
+    get:
+      summary: Saga 상태 조회
+      operationId: getSagaStatus
+      x-user-story:
+        - UFR-SAG-030
+      x-controller: SagaController
+      tags:
+        - Saga
+      parameters:
+        - $ref: '#/components/parameters/SagaId'
+      responses:
+        '200':
+          description: Saga 상태 반환
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SagaStatusResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/sagas/{sagaId}/retry:
+    post:
+      summary: 실패한 Saga 보상 단계 재시도
+      operationId: retrySaga
+      x-user-story:
+        - UFR-SAG-020
+        - UFR-SAG-030
+      x-controller: SagaController
+      tags:
+        - Saga
+      parameters:
+        - $ref: '#/components/parameters/SagaId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetrySagaRequest'
+      responses:
+        '202':
+          description: 재시도 접수
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetrySagaResponse'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-Zoom-Signature
+  parameters:
+    CourseId:
+      name: courseId
+      in: path
+      required: true
+      schema:
+        type: string
+      example: crs_202606_ai_auto
+    SagaId:
+      name: sagaId
+      in: path
+      required: true
+      schema:
+        type: string
+      example: saga_refund_20260602_001
+  responses:
+    Unauthorized:
+      description: 인증 또는 서명 검증 실패
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: 대상 리소스 없음
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: 상태 충돌
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationError:
+      description: 입력 검증 실패
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    InstructorOnboardingRequest:
+      type: object
+      required:
+        - email
+        - instructorName
+        - businessNo
+        - taxType
+        - bankCredential
+        - termsProfile
+      properties:
+        email:
+          type: string
+          format: email
+          example: yet@example.com
+        instructorName:
+          type: string
+          example: 이해경
+        businessNo:
+          type: string
+          example: '1234567890'
+        taxType:
+          type: string
+          enum:
+            - GENERAL
+            - SIMPLIFIED
+            - TAX_EXEMPT
+          example: SIMPLIFIED
+        industryCode:
+          type: string
+          example: '940903'
+        bankCredential:
+          $ref: '#/components/schemas/BankCredential'
+        zoomOAuthConnected:
+          type: boolean
+          example: true
+        discordBotConnected:
+          type: boolean
+          example: true
+        termsProfile:
+          $ref: '#/components/schemas/TermsProfile'
+        instructorProfiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/InstructorProfile'
+    BankCredential:
+      type: object
+      properties:
+        connectionType:
+          type: string
+          enum:
+            - OPEN_BANKING
+            - ACCOUNT_SAAS
+            - MANUAL
+          example: OPEN_BANKING
+        bankName:
+          type: string
+          example: 카카오뱅크
+        accountNoMasked:
+          type: string
+          example: 3333-**-1234567
+        accountHolder:
+          type: string
+          example: 이해경
+    TermsProfile:
+      type: object
+      properties:
+        ecommerceBusinessNo:
+          type: string
+          example: 2026-서울강남-00001
+        refundPolicyVersion:
+          type: string
+          example: refund-v2026-06
+        earlyBirdRatio:
+          type: number
+          format: float
+          example: 0.3
+    InstructorProfile:
+      type: object
+      properties:
+        profileId:
+          type: string
+          example: prof_main
+        displayName:
+          type: string
+          example: 이해경 강사
+        careerSummary:
+          type: string
+          example: AI 업무자동화 교육 5년
+        certifications:
+          type: array
+          items:
+            type: string
+          example:
+            - 데이터 분석 전문가
+    InstructorOnboardingResponse:
+      type: object
+      properties:
+        instructorId:
+          type: string
+          example: inst_yet_001
+        trialActivated:
+          type: boolean
+          example: true
+        onboardingStatus:
+          type: string
+          enum:
+            - COMPLETED
+            - NEEDS_ACTION
+          example: COMPLETED
+        checklist:
+          type: array
+          items:
+            type: string
+          example:
+            - ACCOUNT_CONNECTED
+            - ZOOM_CONNECTED
+            - TERMS_READY
+    CreateCourseRequest:
+      type: object
+      required:
+        - instructorId
+        - title
+        - capacity
+        - price
+        - sessions
+        - curriculumFileId
+        - selectedProfileId
+      properties:
+        instructorId:
+          type: string
+          example: inst_yet_001
+        title:
+          type: string
+          example: AI 업무자동화 기초
+        capacity:
+          type: integer
+          minimum: 1
+          example: 30
+        price:
+          type: integer
+          example: 79000
+        selectedProfileId:
+          type: string
+          example: prof_main
+        curriculumFileId:
+          type: string
+          example: file_curriculum_001
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseSessionInput'
+        completionPolicy:
+          $ref: '#/components/schemas/CompletionPolicy'
+    CourseSessionInput:
+      type: object
+      required:
+        - sessionNo
+        - startsAt
+        - endsAt
+      properties:
+        sessionNo:
+          type: integer
+          example: 1
+        startsAt:
+          type: string
+          format: date-time
+          example: '2026-06-10T20:00:00+09:00'
+        endsAt:
+          type: string
+          format: date-time
+          example: '2026-06-10T22:00:00+09:00'
+        topic:
+          type: string
+          example: 반복 업무 자동화 개요
+    CompletionPolicy:
+      type: object
+      properties:
+        minAttendanceRate:
+          type: number
+          format: float
+          example: 0.75
+        allowInstructorOverride:
+          type: boolean
+          example: true
+    CreateCourseResponse:
+      type: object
+      properties:
+        courseId:
+          type: string
+          example: crs_202606_ai_auto
+        publicUrl:
+          type: string
+          example: https://edumng.example.com/c/ai-auto-basic
+        curriculumParseStatus:
+          type: string
+          enum:
+            - COMPLETED
+            - QUEUED
+          example: COMPLETED
+        copyGenerationStatus:
+          type: string
+          enum:
+            - QUEUED
+            - COMPLETED
+          example: QUEUED
+        aiCopyRequestId:
+          type: string
+          example: ai_copy_20260601_001
+    CreateZoomMeetingsRequest:
+      type: object
+      required:
+        - sessionIds
+      properties:
+        sessionIds:
+          type: array
+          items:
+            type: string
+          example:
+            - ses_001
+            - ses_002
+        sendReminder:
+          type: boolean
+          example: true
+    CreateZoomMeetingsResponse:
+      type: object
+      properties:
+        jobId:
+          type: string
+          example: zoom_job_20260601_001
+        status:
+          type: string
+          enum:
+            - ACCEPTED
+          example: ACCEPTED
+        expectedCompletionSeconds:
+          type: integer
+          example: 30
+    ZoomAttendanceWebhookRequest:
+      type: object
+      properties:
+        eventId:
+          type: string
+          example: zoom_evt_001
+        meetingId:
+          type: string
+          example: '987654321'
+        participantEmail:
+          type: string
+          format: email
+          example: student@example.com
+        joinedAt:
+          type: string
+          format: date-time
+          example: '2026-06-10T20:01:00+09:00'
+        leftAt:
+          type: string
+          format: date-time
+          example: '2026-06-10T21:58:00+09:00'
+    WebhookAcceptedResponse:
+      type: object
+      properties:
+        inboxId:
+          type: string
+          example: ibx_zoom_001
+        accepted:
+          type: boolean
+          example: true
+    CompletionCalculationRequest:
+      type: object
+      properties:
+        instructorId:
+          type: string
+          example: inst_yet_001
+        includeBorderlineCards:
+          type: boolean
+          example: true
+        issueCertificates:
+          type: boolean
+          example: true
+    CompletionCalculationResponse:
+      type: object
+      properties:
+        calculationId:
+          type: string
+          example: cmp_20260620_001
+        completedCount:
+          type: integer
+          example: 22
+        borderlineCount:
+          type: integer
+          example: 3
+        certificateJobId:
+          type: string
+          example: cert_job_20260620_001
+        discordRoleJobQueued:
+          type: boolean
+          example: true
+    SubscriptionUsageCheckRequest:
+      type: object
+      required:
+        - instructorId
+        - usageType
+      properties:
+        instructorId:
+          type: string
+          example: inst_yet_001
+        usageType:
+          type: string
+          enum:
+            - COURSE_CREATE
+            - STUDENT_CAPACITY
+            - AI_USAGE
+          example: COURSE_CREATE
+        requestedAmount:
+          type: integer
+          example: 1
+    SubscriptionUsageCheckResponse:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+          example: true
+        currentPlan:
+          type: string
+          example: BASIC
+        remaining:
+          type: integer
+          example: 2
+        upgradeRequired:
+          type: boolean
+          example: false
+    CreateSubscriptionPaymentRequest:
+      type: object
+      required:
+        - instructorId
+        - targetPlan
+        - paymentMethodId
+      properties:
+        instructorId:
+          type: string
+          example: inst_yet_001
+        targetPlan:
+          type: string
+          enum:
+            - BASIC
+            - PRO
+          example: PRO
+        paymentMethodId:
+          type: string
+          example: pm_001
+        referralCode:
+          type: string
+          example: YETFRIEND
+    CreateSubscriptionPaymentResponse:
+      type: object
+      properties:
+        subscriptionId:
+          type: string
+          example: sub_20260601_001
+        plan:
+          type: string
+          example: PRO
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - GRACE
+          example: ACTIVE
+        nextBillingAt:
+          type: string
+          format: date-time
+          example: '2026-07-01T00:00:00+09:00'
+    NotificationRequest:
+      type: object
+      required:
+        - instructorId
+        - templateKey
+        - recipients
+      properties:
+        instructorId:
+          type: string
+          example: inst_yet_001
+        templateKey:
+          type: string
+          example: PAYMENT_GUIDE
+        channels:
+          type: array
+          items:
+            type: string
+            enum:
+              - EMAIL
+              - SMS
+              - ALIMTALK
+              - DISCORD
+          example:
+            - EMAIL
+            - ALIMTALK
+        recipients:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationRecipient'
+        nightBlock:
+          type: boolean
+          example: true
+    NotificationRecipient:
+      type: object
+      properties:
+        studentId:
+          type: string
+          example: stu_20260601_001
+        email:
+          type: string
+          format: email
+          example: student@example.com
+        phone:
+          type: string
+          example: '01012345678'
+    NotificationResponse:
+      type: object
+      properties:
+        requestId:
+          type: string
+          example: ntf_20260601_001
+        status:
+          type: string
+          enum:
+            - QUEUED
+          example: QUEUED
+    CockpitSummaryResponse:
+      type: object
+      properties:
+        instructorId:
+          type: string
+          example: inst_yet_001
+        courseId:
+          type: string
+          example: crs_202606_ai_auto
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/CockpitCard'
+        stale:
+          type: boolean
+          example: false
+        lastSuccessfulAt:
+          type: string
+          format: date-time
+          example: '2026-06-01T12:10:00+09:00'
+    CockpitCard:
+      type: object
+      properties:
+        type:
+          type: string
+          example: payment-match
+        title:
+          type: string
+          example: 입금 확인 대기
+        count:
+          type: integer
+          example: 2
+        severity:
+          type: string
+          enum:
+            - NORMAL
+            - WARNING
+            - CRITICAL
+          example: NORMAL
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-06-01T12:10:00+09:00'
+    SagaStatusResponse:
+      type: object
+      properties:
+        sagaId:
+          type: string
+          example: saga_refund_20260602_001
+        status:
+          type: string
+          enum:
+            - RUNNING
+            - COMPLETED
+            - FAILED
+          example: RUNNING
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/SagaStep'
+    SagaStep:
+      type: object
+      properties:
+        stepName:
+          type: string
+          example: REVOKE_ZOOM_INVITE
+        status:
+          type: string
+          example: COMPLETED
+        retryCount:
+          type: integer
+          example: 0
+    RetrySagaRequest:
+      type: object
+      properties:
+        requestedBy:
+          type: string
+          example: inst_yet_001
+        idempotencyKey:
+          type: string
+          example: retry-saga-20260602-001
+    RetrySagaResponse:
+      type: object
+      properties:
+        sagaId:
+          type: string
+          example: saga_refund_20260602_001
+        status:
+          type: string
+          enum:
+            - RETRY_ACCEPTED
+          example: RETRY_ACCEPTED
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          example: COURSE_LIMIT_EXCEEDED
+        message:
+          type: string
+          example: 현재 플랜에서 생성 가능한 강좌 수를 초과함
+        correlationId:
+          type: string
+          example: corr_01HYZ6Z5

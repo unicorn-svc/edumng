@@ -1,0 +1,43 @@
+// enroll-svc: Clean Architecture, port 8080
+// 루트 build.gradle에서 공통 플러그인·의존성 적용됨
+
+bootJar {
+    archiveFileName = 'enroll-svc.jar'
+}
+
+dependencies {
+    // Web
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+
+    // Security (JWT)
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+
+    // Data JPA + PostgreSQL
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.postgresql:postgresql'
+
+    // Redis
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+
+    // Kafka (Spring Cloud Stream binder)
+    implementation 'org.springframework.cloud:spring-cloud-stream-binder-kafka'
+
+    // Resilience4j (Bulkhead, CircuitBreaker, Retry, RateLimiter)
+    implementation 'org.springframework.cloud:spring-cloud-starter-circuitbreaker-resilience4j'
+
+    // Validation
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    // OpenFeign (edumng-svc, ai-svc 동기 호출)
+    implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
+
+    // JWT
+    implementation libs.jjwt.api
+    runtimeOnly libs.jjwt.impl
+    runtimeOnly libs.jjwt.jackson
+
+    // 테스트 전용
+    testRuntimeOnly 'com.h2database:h2'
+    testImplementation libs.testcontainers.postgresql
+    testImplementation libs.wiremock.standalone
+}

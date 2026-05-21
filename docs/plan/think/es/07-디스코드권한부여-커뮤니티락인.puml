@@ -1,0 +1,57 @@
+@startuml
+!theme mono
+title 07. 디스코드 권한 부여·커뮤니티 락인 (여정 5단계 / 감정 2)
+
+actor "수강생" as student
+actor "강사" as instructor
+participant "수료업무" as cert
+participant "이벤트체인업무" as chain
+participant "커뮤니티업무" as community
+participant "수강생업무" as member
+participant "(E)디스코드" as discord
+participant "(E)이메일" as msg
+
+cert -> chain : [이벤트] 수료증 발급 완료 이벤트 게시됨
+activate chain
+
+chain -> community : [커맨드] 디스코드 역할 부여 발화\n[데이터] (수강생 ID, 디스코드 ID, 수료 등급)
+activate community
+
+community -> community : [정책/규칙] 멱등성 키 검증 (중복 권한 부여 차단)
+community -> community : [정책/규칙] 수료 등급별 채널 권한 매핑 (수료생/부분수료/미수료)
+
+community -> discord : [커맨드] 역할 부여 API 호출\n[데이터] (서버 ID, 역할 ID, 사용자 ID)
+
+alt 권한 부여 성공
+    discord --> community : [이벤트] 역할 부여됨
+    community -> community : [이벤트] 커뮤니티 권한 활성화됨
+    community -> member : [커맨드] 커뮤니티 권한 이력 적재
+    member --> community : [이벤트] 권한 이력 적재됨
+else 권한 부여 실패 (계정 미연결·디스코드 미가입)
+    discord --> community : [이벤트] 권한 부여 실패됨
+    community -> msg : [커맨드] 디스코드 가입 안내 발송\n([감정 보완] 단계별 스크린샷 가이드)
+    msg --> student : [이벤트] 가입 가이드 수신됨
+    community -> community : [정책/규칙] 공통 재시도 정책 (지수백오프 1m/5m/30m/2h/24h, 최대 24h 한도)
+end
+
+' 13-3 반영 — AI 기회 6 (Phase 1.5 후보): 디스코드 RAG AI 어시스턴트
+note over community, discord
+  [Phase 1.5 후보 — AI 기회 6]
+  강사 강의자료 기반 RAG + Claude/GPT 챗봇으로 디스코드 1:1 답변 자동화
+  (강사 분신 — 응답 속도 6h → 1분, 주 5시간 → 1시간)
+end note
+
+community --> chain : [이벤트] 권한 부여 결과 보고됨
+deactivate community
+
+chain --> instructor : [이벤트] 커뮤니티 등록 카드 갱신됨\n[데이터] (성공 N/실패 M/재시도 K)
+deactivate chain
+
+note over student, discord
+  [감정 보완 — 감정 2점 단계]
+  · 권한 부여 실패 시 친절 가이드 자동 발송 → 복구 경로
+  · 24시간 자동 재시도 → 강사 수기 추적 0
+  · 멱등성 → 중복 권한·중복 발송 사고 0건
+end note
+
+@enduml

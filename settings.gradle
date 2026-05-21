@@ -1,0 +1,5 @@
+rootProject.name = 'edumng'
+
+include 'common'
+include 'enroll-svc'
+include 'edumng-svc'

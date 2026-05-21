@@ -1,0 +1,174 @@
+@startuml
+!theme mono
+
+title edumng 공통 컴포넌트 - 클래스 다이어그램
+
+package "com.unicorn.edumng.common" {
+    package "dto" {
+        class ApiResponse {
+            - success: Boolean
+            - code: String
+            - message: String
+            - data: Object
+            - correlationId: String
+            + success(data: Object): ApiResponse
+            + failure(code: String, message: String): ApiResponse
+        }
+
+        class PageResponse {
+            - items: List
+            - page: Integer
+            - size: Integer
+            - totalCount: Long
+            + of(items: List, page: Integer, size: Integer, totalCount: Long): PageResponse
+        }
+
+        class ErrorResponse {
+            - code: String
+            - message: String
+            - correlationId: String
+            + from(code: String, message: String): ErrorResponse
+        }
+
+        class EventEnvelope {
+            - eventId: String
+            - eventType: String
+            - tenantId: String
+            - correlationId: String
+            - occurredAt: LocalDateTime
+            - payload: Object
+            + validate(): void
+        }
+    }
+
+    package "domain" {
+        interface Identifiable {
+            + getId(): String
+        }
+
+        interface Auditable {
+            + getCreatedAt(): LocalDateTime
+            + getUpdatedAt(): LocalDateTime
+        }
+
+        interface Versionable {
+            + getVersion(): Long
+        }
+
+        abstract class BaseDomainEvent {
+            - eventId: String
+            - aggregateId: String
+            - eventType: String
+            - occurredAt: LocalDateTime
+            - correlationId: String
+            + toEnvelope(): EventEnvelope
+        }
+    }
+
+    package "entity" {
+        abstract class BaseTimeEntity {
+            - createdAt: LocalDateTime
+            - updatedAt: LocalDateTime
+            + markCreated(): void
+            + markUpdated(): void
+        }
+
+        abstract class BaseVersionEntity {
+            - version: Long
+            + increaseVersion(): void
+        }
+    }
+
+    package "event" {
+        interface DomainEventPublisher {
+            + publish(event: BaseDomainEvent): void
+            + publishAll(events: List): void
+        }
+
+        interface IdempotencyChecker {
+            + isProcessed(key: String): Boolean
+            + markProcessed(key: String): void
+        }
+
+        class OutboxMessage {
+            - outboxId: String
+            - eventType: String
+            - payloadJson: String
+            - status: String
+            - retryCount: Integer
+            + markPublished(): void
+            + markFailed(reason: String): void
+        }
+
+        class InboxMessage {
+            - inboxId: String
+            - source: String
+            - idempotencyKey: String
+            - payloadJson: String
+            - processed: Boolean
+            + markProcessed(): void
+        }
+    }
+
+    package "cache" {
+        interface CacheManager {
+            + get(key: String): Object
+            + put(key: String, value: Object, ttlSeconds: Integer): void
+            + evict(key: String): void
+        }
+
+        class CacheKeyBuilder {
+            + cockpitEnrollment(courseId: String): String
+            + cockpitPaymentMatch(courseId: String): String
+            + aiResponse(feature: String, hash: String): String
+            + subscriptionUsage(instructorId: String): String
+        }
+    }
+
+    package "exception" {
+        enum ErrorCode {
+            VALIDATION_ERROR
+            NOT_FOUND
+            CONFLICT
+            UNAUTHORIZED
+            EXTERNAL_TIMEOUT
+            RATE_LIMITED
+        }
+
+        class BusinessException {
+            - errorCode: ErrorCode
+            - detail: String
+            + BusinessException(errorCode: ErrorCode, detail: String)
+        }
+
+        class InfraException {
+            - errorCode: ErrorCode
+            - detail: String
+            + InfraException(errorCode: ErrorCode, detail: String)
+        }
+    }
+
+    package "security" {
+        class UserPrincipal {
+            - userId: String
+            - tenantId: String
+            - roles: List
+            + hasRole(role: String): Boolean
+        }
+
+        class CorrelationIdHolder {
+            + get(): String
+            + set(correlationId: String): void
+            + clear(): void
+        }
+    }
+}
+
+ApiResponse ..> ErrorResponse
+BaseDomainEvent ..> EventEnvelope
+OutboxMessage ..> BaseDomainEvent
+BusinessException --> ErrorCode
+InfraException --> ErrorCode
+CacheKeyBuilder ..> CacheManager
+
+@enduml

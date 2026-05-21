@@ -1,0 +1,227 @@
+@startuml
+!theme mono
+
+title ai-svc - Python FastAPI 클래스 다이어그램
+
+package "ai_svc" {
+    package "routers" {
+        class MatchInferenceRouter <<router>> {
+            - service: MatchInferenceService
+            + generate_payment_match_reason(request: PaymentMatchInferenceRequest): PaymentMatchInferenceResponse
+        }
+
+        class CoursePageRouter <<router>> {
+            - service: CoursePageService
+            + generate_course_page_drafts(request: CoursePageDraftRequest): CoursePageDraftResponse
+        }
+
+        class CurriculumParserRouter <<router>> {
+            - service: CurriculumParserService
+            + parse_curriculum(request: CurriculumParseRequest): CurriculumParseResponse
+        }
+
+        class InferenceFeedbackRouter <<router>> {
+            - service: FeedbackService
+            + submit_inference_feedback(request: InferenceFeedbackRequest): InferenceFeedbackResponse
+        }
+
+        class AiUsageRouter <<router>> {
+            - service: UsageService
+            + get_ai_usage(instructor_id: str, month: str): AiUsageResponse
+        }
+    }
+
+    package "services" {
+        class MatchInferenceService {
+            - prompt_builder: MatchReasonPromptBuilder
+            - llm_client: LLMClient
+            - response_parser: MatchReasonParser
+            - cache_manager: CacheManager
+            - usage_limiter: UsageLimiter
+            - event_publisher: EventPublisher
+            + generate(request: PaymentMatchInferenceRequest): PaymentMatchInferenceResponse
+            - build_rule_fallback(request: PaymentMatchInferenceRequest): PaymentMatchInferenceResponse
+        }
+
+        class CoursePageService {
+            - prompt_builder: CoursePagePromptBuilder
+            - llm_client: LLMClient
+            - response_parser: CoursePageParser
+            - cache_manager: CacheManager
+            - usage_limiter: UsageLimiter
+            + generate(request: CoursePageDraftRequest): CoursePageDraftResponse
+            - build_template_fallback(request: CoursePageDraftRequest): CoursePageDraftResponse
+        }
+
+        class CurriculumParserService {
+            - parser: CurriculumExcelParser
+            - cache_manager: CacheManager
+            + parse(request: CurriculumParseRequest): CurriculumParseResponse
+            - build_manual_input_response(request: CurriculumParseRequest): CurriculumParseResponse
+        }
+
+        class FeedbackService {
+            - feedback_repository: FeedbackRepository
+            - prompt_repository: PromptRepository
+            + submit(request: InferenceFeedbackRequest): InferenceFeedbackResponse
+            - decide_prompt_pin(request: InferenceFeedbackRequest): str
+        }
+
+        class UsageService {
+            - usage_repository: UsageRepository
+            - cache_manager: CacheManager
+            + get_usage(instructor_id: str, month: str): AiUsageResponse
+            + record_usage(metadata: AiMetadata): None
+        }
+    }
+
+    package "prompts" {
+        abstract class PromptBuilder {
+            - prompt_repository: PromptRepository
+            + build(context: dict): str
+            + version(): str
+        }
+
+        class MatchReasonPromptBuilder {
+            + build(context: dict): str
+            + version(): str
+        }
+
+        class CoursePagePromptBuilder {
+            + build(context: dict): str
+            + version(): str
+        }
+    }
+
+    package "parsers" {
+        interface ResponseParser {
+            + parse(raw_text: str): dict
+            + validate(parsed: dict): bool
+        }
+
+        class MatchReasonParser {
+            + parse(raw_text: str): dict
+            + validate(parsed: dict): bool
+        }
+
+        class CoursePageParser {
+            + parse(raw_text: str): dict
+            + validate(parsed: dict): bool
+        }
+
+        class CurriculumExcelParser {
+            + parse(file_id: str): list
+            + validate_template(rows: list): bool
+        }
+    }
+
+    package "clients" {
+        class LLMClient {
+            - provider_registry: ProviderRegistry
+            - circuit_breaker: CircuitBreaker
+            + complete(prompt: str, timeout_ms: int): LLMResult
+            + complete_with_retry(prompt: str): LLMResult
+        }
+
+        class ProviderRegistry {
+            - providers: dict
+            + primary(): LLMProvider
+            + fallback(): LLMProvider
+        }
+
+        interface LLMProvider {
+            + complete(prompt: str, timeout_ms: int): LLMResult
+        }
+
+        class EventPublisher {
+            + publish(event_type: str, payload: dict): None
+        }
+    }
+
+    package "repositories" {
+        class PromptRepository {
+            + get_active_template(feature: str): str
+            + pin_version(feature: str, version: str): None
+        }
+
+        class FeedbackRepository {
+            + save(feedback: InferenceFeedbackRequest): str
+        }
+
+        class UsageRepository {
+            + get_monthly_usage(instructor_id: str, month: str): AiUsageResponse
+            + record(metadata: AiMetadata): None
+        }
+    }
+
+    package "cache" {
+        class CacheManager {
+            + get(key: str): dict
+            + put(key: str, value: dict, ttl_seconds: int): None
+            + make_ai_response_key(feature: str, payload_hash: str): str
+        }
+
+        class UsageLimiter {
+            - cache_manager: CacheManager
+            + assert_allowed(instructor_id: str, feature: str): None
+            + increment(instructor_id: str, feature: str): None
+        }
+
+        class CircuitBreaker {
+            - failure_count: int
+            - opened_until: datetime
+            + allow_request(): bool
+            + record_success(): None
+            + record_failure(): None
+        }
+    }
+
+    package "models" {
+        class PaymentMatchInferenceRequest <<pydantic>>
+        class PaymentMatchInferenceResponse <<pydantic>>
+        class CoursePageDraftRequest <<pydantic>>
+        class CoursePageDraftResponse <<pydantic>>
+        class CurriculumParseRequest <<pydantic>>
+        class CurriculumParseResponse <<pydantic>>
+        class InferenceFeedbackRequest <<pydantic>>
+        class InferenceFeedbackResponse <<pydantic>>
+        class AiUsageResponse <<pydantic>>
+        class AiMetadata <<pydantic>>
+        class TokenUsage <<pydantic>>
+        class LLMResult <<dataclass>>
+    }
+}
+
+MatchInferenceRouter --> MatchInferenceService
+CoursePageRouter --> CoursePageService
+CurriculumParserRouter --> CurriculumParserService
+InferenceFeedbackRouter --> FeedbackService
+AiUsageRouter --> UsageService
+
+MatchInferenceService --> MatchReasonPromptBuilder
+MatchInferenceService --> LLMClient
+MatchInferenceService --> MatchReasonParser
+MatchInferenceService --> CacheManager
+MatchInferenceService --> UsageLimiter
+CoursePageService --> CoursePagePromptBuilder
+CoursePageService --> CoursePageParser
+CoursePageService --> LLMClient
+CurriculumParserService --> CurriculumExcelParser
+FeedbackService --> FeedbackRepository
+FeedbackService --> PromptRepository
+UsageService --> UsageRepository
+
+MatchReasonPromptBuilder --|> PromptBuilder
+CoursePagePromptBuilder --|> PromptBuilder
+MatchReasonParser ..|> ResponseParser
+CoursePageParser ..|> ResponseParser
+LLMClient --> ProviderRegistry
+LLMClient --> CircuitBreaker
+ProviderRegistry --> LLMProvider
+UsageLimiter --> CacheManager
+PaymentMatchInferenceResponse --> AiMetadata
+CoursePageDraftResponse --> AiMetadata
+CurriculumParseResponse --> AiMetadata
+AiMetadata --> TokenUsage
+
+@enduml

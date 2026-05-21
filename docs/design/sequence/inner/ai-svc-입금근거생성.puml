@@ -1,0 +1,50 @@
+@startuml
+!theme mono
+
+title ai-svc - 입금 근거 생성
+
+participant "InferenceRouter" as router
+participant "MatchInferenceService" as svc
+participant "PromptBuilder" as prompt
+participant "LLMClient" as llmClient
+participant "ResponseParser" as parser
+participant "FeedbackRepository" as repo
+database "Redis Cache(E)" as cache
+database "ai DB" as db
+participant "LLM API(E)" as llm
+queue "Event Backbone(E)" as event
+
+-> router : POST /infer/match
+activate router
+router -> svc : 매칭 근거 생성
+activate svc
+svc -> cache : 동일 후보 응답 캐시 조회
+alt 캐시 적중
+    cache --> svc : 캐시 근거 반환
+else 캐시 없음
+    svc -> prompt : 프롬프트 변수 바인딩
+    prompt --> svc : 프롬프트 반환
+    svc -> llmClient : LLM 호출
+    llmClient -> llm : 근거 생성 요청
+    llm --> llmClient : LLM 응답
+    llmClient --> svc : 원문 응답 반환
+    svc -> parser : JSON 응답 파싱·검증
+    parser --> svc : 구조화 근거 반환
+    svc -> cache : AI 응답 캐시 저장
+end
+svc -> repo : 추론 메타데이터 저장
+repo -> db : 모델·프롬프트·지연시간 저장
+db --> repo : 저장 결과
+svc ->> event : AIUsageRecorded 이벤트 발행
+svc --> router : 매칭 근거 응답
+deactivate svc
+router --> : 추론 응답
+deactivate router
+
+alt LLM 지연 또는 장애
+    svc -> cache : 유사 캐시 조회
+    cache --> svc : 캐시 또는 없음
+    svc --> router : fallback_used=true 응답
+end
+
+@enduml

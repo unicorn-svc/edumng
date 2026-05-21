@@ -1,0 +1,40 @@
+@startuml
+!theme mono
+
+title enroll-svc - 환불 요청
+
+participant "RefundController" as ctrl
+participant "RefundService" as svc
+participant "RefundPolicy" as policy
+participant "EnrollmentRepository" as enrRepo
+participant "RefundRepository" as refRepo
+participant "OutboxPublisher" as outbox
+database "enroll DB" as db
+queue "Event Backbone(E)" as event
+
+-> ctrl : 환불 신청 요청
+activate ctrl
+ctrl -> svc : 환불 조건 판정
+activate svc
+svc -> enrRepo : 신청·입금·수강 상태 조회
+enrRepo -> db : 신청과 결제 상태 조회
+db --> enrRepo : 상태 반환
+enrRepo --> svc : 신청 상태 반환
+svc -> policy : 청약철회·수강 진행률 판정
+policy --> svc : 환불 가능 여부와 금액
+alt 환불 가능
+    svc -> refRepo : 환불 요청 저장
+    refRepo -> db : 환불 요청·금액·사유 저장
+    db --> refRepo : 저장 결과
+    svc -> outbox : RefundRequested 이벤트 적재
+    outbox -> db : Outbox 이벤트 저장
+    outbox ->> event : 이벤트 발행 예약
+    svc --> ctrl : 환불 접수 결과
+else 환불 불가
+    svc --> ctrl : 거절 사유 반환
+end
+deactivate svc
+ctrl --> : 환불 접수 응답
+deactivate ctrl
+
+@enduml

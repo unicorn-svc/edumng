@@ -1,0 +1,36 @@
+[versions]
+# ============================================================
+# 필수 코어 (모든 프로젝트 공통)
+# ============================================================
+spring-boot          = "4.0.3"           # https://start.spring.io (2026-05-20 기준 최신 GA)
+dependency-management = "1.1.7"          # https://plugins.gradle.org/plugin/io.spring.dependency-management
+lombok-plugin        = "9.5.0"           # https://plugins.gradle.org/plugin/io.freefair.lombok
+spring-cloud         = "2025.1.1"        # Spring Boot 4.0.x 호환 — Oakwood 릴리스 트레인
+java                 = "24"              # 시스템 설치 Java 버전
+
+# ============================================================
+# 선택 라이브러리 — 설계 산출물(class/*, API yaml) 기반 선택
+# ============================================================
+# API 설계서에 Swagger/OpenAPI 명세 존재 → springdoc 필요
+springdoc            = "3.0.3"           # https://mvnrepository.com/artifact/org.springdoc/springdoc-openapi-starter-webmvc-ui
+# JWT
+jjwt                 = "0.12.6"          # https://mvnrepository.com/artifact/io.jsonwebtoken/jjwt-api
+# Testcontainers
+testcontainers       = "1.20.4"          # https://mvnrepository.com/artifact/org.testcontainers/testcontainers
+wiremock             = "3.3.1"           # https://mvnrepository.com/artifact/org.wiremock/wiremock-standalone
+
+[libraries]
+springdoc-webmvc    = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
+jjwt-api            = { module = "io.jsonwebtoken:jjwt-api",  version.ref = "jjwt" }
+jjwt-impl           = { module = "io.jsonwebtoken:jjwt-impl", version.ref = "jjwt" }
+jjwt-jackson        = { module = "io.jsonwebtoken:jjwt-jackson", version.ref = "jjwt" }
+testcontainers-bom  = { module = "org.testcontainers:testcontainers-bom", version.ref = "testcontainers" }
+testcontainers-junit5 = { module = "org.testcontainers:junit-jupiter", version.ref = "testcontainers" }
+testcontainers-kafka  = { module = "org.testcontainers:kafka", version.ref = "testcontainers" }
+testcontainers-postgresql = { module = "org.testcontainers:postgresql", version.ref = "testcontainers" }
+wiremock-standalone  = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
+
+[plugins]
+spring-boot           = { id = "org.springframework.boot",        version.ref = "spring-boot" }
+dependency-management = { id = "io.spring.dependency-management", version.ref = "dependency-management" }
+lombok                = { id = "io.freefair.lombok",               version.ref = "lombok-plugin" }

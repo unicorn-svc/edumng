@@ -1,0 +1,64 @@
+@startuml
+!theme mono
+
+title enroll-svc - 입금 매칭 확정
+
+participant "BankWebhookController" as webhook
+participant "PaymentMatchController" as ctrl
+participant "PaymentMatchService" as svc
+participant "SignatureVerifier" as sign
+participant "InboxService" as inbox
+participant "MatchingRuleEngine" as rule
+participant "AIClient(E)" as ai
+participant "PaymentRepository" as repo
+participant "OutboxPublisher" as outbox
+database "enroll DB" as db
+database "Redis Cache(E)" as cache
+queue "Event Backbone(E)" as event
+
+-> webhook : 거래내역 웹훅 수신
+activate webhook
+webhook -> sign : 서명검증 요청
+sign --> webhook : 검증 성공
+webhook -> inbox : 멱등성 키 검사·Inbox 적재
+inbox -> db : 거래내역 수신 이력 저장
+db --> inbox : 저장 결과
+webhook -> svc : 매칭 후보 생성 요청
+activate svc
+svc -> rule : 예금주·금액·시간 기준 매칭
+rule --> svc : 후보와 룰 근거
+svc -> ai : 입금 근거 생성 요청(500ms)
+alt AI 응답 성공
+    ai --> svc : LLM 근거 반환
+else AI 지연 또는 오류
+    ai --> svc : 오류 반환
+    svc -> svc : 룰 기반 근거로 대체
+end
+svc -> repo : 매칭 후보 저장
+repo -> db : 후보·근거·상태 저장
+db --> repo : 저장 결과
+svc -> cache : 매칭 큐 카드 캐시 갱신
+svc -> outbox : PaymentMatched 이벤트 적재
+outbox -> db : Outbox 이벤트 저장
+outbox ->> event : 이벤트 발행 예약
+svc --> webhook : 처리 결과
+deactivate svc
+webhook --> : 웹훅 처리 응답
+deactivate webhook
+
+-> ctrl : 입금 확정 요청
+activate ctrl
+ctrl -> svc : 매칭 후보 확정
+activate svc
+svc -> repo : 후보 상태 확정 저장
+repo -> db : 입금 확정·신청 상태 변경
+db --> repo : 저장 결과
+svc -> outbox : PaymentConfirmed 이벤트 적재
+outbox -> db : Outbox 이벤트 저장
+outbox ->> event : 이벤트 발행 예약
+svc --> ctrl : 확정 결과
+deactivate svc
+ctrl --> : 확정 완료 응답
+deactivate ctrl
+
+@enduml

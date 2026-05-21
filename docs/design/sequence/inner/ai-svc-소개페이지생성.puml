@@ -1,0 +1,47 @@
+@startuml
+!theme mono
+
+title ai-svc - 소개페이지 생성
+
+participant "ContentRouter" as router
+participant "CoursePageService" as svc
+participant "CurriculumParser" as parser
+participant "PromptBuilder" as prompt
+participant "LLMClient" as llmClient
+participant "ResponseParser" as response
+participant "InferenceRepository" as repo
+database "Redis Cache(E)" as cache
+database "ai DB" as db
+participant "LLM API(E)" as llm
+queue "Event Backbone(E)" as event
+
+-> router : POST /content/course-pages
+activate router
+router -> svc : 소개페이지 초안 생성
+activate svc
+svc -> parser : 커리큘럼 구조 검증
+parser --> svc : 강좌 컨텍스트 반환
+svc -> cache : 동일 강좌 컨텍스트 캐시 조회
+alt 캐시 적중
+    cache --> svc : 초안 후보 반환
+else 캐시 없음
+    svc -> prompt : 강사 톤·일정·커리큘럼 바인딩
+    prompt --> svc : 프롬프트 반환
+    svc -> llmClient : LLM 초안 생성
+    llmClient -> llm : 소개페이지 3안 요청
+    llm --> llmClient : 초안 응답
+    llmClient --> svc : 원문 응답 반환
+    svc -> response : 구조화·금칙어·형식 검증
+    response --> svc : 초안 후보 반환
+    svc -> cache : 초안 후보 캐시 저장
+end
+svc -> repo : 생성 이력 저장
+repo -> db : 모델·프롬프트·토큰 사용량 저장
+db --> repo : 저장 결과
+svc ->> event : CourseCopyGenerated 이벤트 발행
+svc --> router : 초안 생성 결과
+deactivate svc
+router --> : 초안 생성 응답
+deactivate router
+
+@enduml

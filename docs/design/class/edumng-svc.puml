@@ -1,0 +1,462 @@
+@startuml
+!theme mono
+
+title edumng-svc - Layered Architecture 클래스 다이어그램
+
+package "com.unicorn.edumng.edumngsvc" {
+    package "controller" {
+        class InstructorOnboardingController {
+            - onboardingService: OnboardingService
+            + saveInstructorOnboarding(request: InstructorOnboardingRequest): ResponseEntity
+        }
+
+        class CourseController {
+            - courseService: CourseService
+            + createCourse(request: CreateCourseRequest): ResponseEntity
+        }
+
+        class LiveMeetingController {
+            - liveMeetingService: LiveMeetingService
+            + createZoomMeetings(courseId: String, request: CreateZoomMeetingsRequest): ResponseEntity
+        }
+
+        class ZoomAttendanceWebhookController {
+            - attendanceService: AttendanceService
+            + receiveZoomAttendanceWebhook(signature: String, request: ZoomAttendanceWebhookRequest): ResponseEntity
+        }
+
+        class CompletionController {
+            - completionService: CompletionService
+            + calculateCompletion(courseId: String, request: CompletionCalculationRequest): ResponseEntity
+        }
+
+        class SubscriptionController {
+            - subscriptionService: SubscriptionService
+            + checkSubscriptionUsage(request: SubscriptionUsageCheckRequest): ResponseEntity
+        }
+
+        class SubscriptionPaymentController {
+            - subscriptionService: SubscriptionService
+            + createSubscriptionPayment(request: CreateSubscriptionPaymentRequest): ResponseEntity
+        }
+
+        class NotificationController {
+            - notificationService: NotificationService
+            + requestNotification(request: NotificationRequestDto): ResponseEntity
+        }
+
+        class CockpitController {
+            - cockpitService: CockpitService
+            + getCockpitSummary(instructorId: String, courseId: String): ResponseEntity
+        }
+
+        class CockpitEventController {
+            - cockpitService: CockpitService
+            + streamCockpitEvents(instructorId: String): SseEmitter
+        }
+
+        class SagaController {
+            - sagaService: SagaService
+            + getSagaStatus(sagaId: String): ResponseEntity
+            + retrySaga(sagaId: String, request: RetrySagaRequest): ResponseEntity
+        }
+    }
+
+    package "service" {
+        interface OnboardingService {
+            + saveInstructorOnboarding(request: InstructorOnboardingRequest): InstructorOnboardingResponse
+        }
+
+        class OnboardingServiceImpl {
+            - instructorRepository: InstructorRepository
+            - secretStoreClient: SecretStoreClient
+            - zoomClient: ZoomClient
+            - discordClient: DiscordClient
+            - eventPublisher: EventPublisher
+            + saveInstructorOnboarding(request: InstructorOnboardingRequest): InstructorOnboardingResponse
+            - validateBusinessProfile(request: InstructorOnboardingRequest): void
+            - saveSecrets(request: InstructorOnboardingRequest): void
+        }
+
+        interface CourseService {
+            + createCourse(request: CreateCourseRequest): CreateCourseResponse
+        }
+
+        class CourseServiceImpl {
+            - courseRepository: CourseRepository
+            - instructorRepository: InstructorRepository
+            - aiSvcClient: AiSvcClient
+            - eventPublisher: EventPublisher
+            - cacheService: CacheService
+            + createCourse(request: CreateCourseRequest): CreateCourseResponse
+            - snapshotTermsAndProfile(request: CreateCourseRequest): TermsSnapshot
+            - requestAiDrafts(course: Course): String
+        }
+
+        interface LiveMeetingService {
+            + createZoomMeetings(courseId: String, request: CreateZoomMeetingsRequest): CreateZoomMeetingsResponse
+        }
+
+        class LiveMeetingServiceImpl {
+            - courseRepository: CourseRepository
+            - liveMeetingRepository: LiveMeetingRepository
+            - zoomClient: ZoomClient
+            - notificationService: NotificationService
+            - eventPublisher: EventPublisher
+            + createZoomMeetings(courseId: String, request: CreateZoomMeetingsRequest): CreateZoomMeetingsResponse
+        }
+
+        interface AttendanceService {
+            + receiveZoomAttendanceWebhook(request: ZoomAttendanceWebhookRequest): WebhookAcceptedResponse
+        }
+
+        class AttendanceServiceImpl {
+            - attendanceRepository: AttendanceRepository
+            - liveMeetingRepository: LiveMeetingRepository
+            - cacheService: CacheService
+            - eventPublisher: EventPublisher
+            + receiveZoomAttendanceWebhook(request: ZoomAttendanceWebhookRequest): WebhookAcceptedResponse
+            - verifyWebhookSignature(request: ZoomAttendanceWebhookRequest): void
+            - calculateAttendance(record: AttendanceRecord): void
+        }
+
+        interface CompletionService {
+            + calculateCompletion(courseId: String, request: CompletionCalculationRequest): CompletionCalculationResponse
+        }
+
+        class CompletionServiceImpl {
+            - courseRepository: CourseRepository
+            - attendanceRepository: AttendanceRepository
+            - completionRepository: CompletionRepository
+            - certificateQueueClient: CertificateQueueClient
+            - discordClient: DiscordClient
+            - notificationService: NotificationService
+            - eventPublisher: EventPublisher
+            + calculateCompletion(courseId: String, request: CompletionCalculationRequest): CompletionCalculationResponse
+            - buildBorderlineCards(course: Course): List
+        }
+
+        interface SubscriptionService {
+            + checkSubscriptionUsage(request: SubscriptionUsageCheckRequest): SubscriptionUsageCheckResponse
+            + createSubscriptionPayment(request: CreateSubscriptionPaymentRequest): CreateSubscriptionPaymentResponse
+        }
+
+        class SubscriptionServiceImpl {
+            - subscriptionRepository: SubscriptionRepository
+            - pgClient: PgClient
+            - cacheService: CacheService
+            - eventPublisher: EventPublisher
+            + checkSubscriptionUsage(request: SubscriptionUsageCheckRequest): SubscriptionUsageCheckResponse
+            + createSubscriptionPayment(request: CreateSubscriptionPaymentRequest): CreateSubscriptionPaymentResponse
+            - refreshUsageCache(instructorId: String): void
+        }
+
+        interface NotificationService {
+            + requestNotification(request: NotificationRequestDto): NotificationResponse
+        }
+
+        class NotificationServiceImpl {
+            - notificationRepository: NotificationRepository
+            - notificationChannelClient: NotificationChannelClient
+            - eventPublisher: EventPublisher
+            + requestNotification(request: NotificationRequestDto): NotificationResponse
+            - filterByConsent(request: NotificationRequestDto): NotificationRequestDto
+            - applyNightBlock(request: NotificationRequestDto): NotificationRequestDto
+        }
+
+        interface CockpitService {
+            + getCockpitSummary(instructorId: String, courseId: String): CockpitSummaryResponse
+            + streamCockpitEvents(instructorId: String): SseEmitter
+        }
+
+        class CockpitServiceImpl {
+            - enrollSvcClient: EnrollSvcClient
+            - courseRepository: CourseRepository
+            - attendanceRepository: AttendanceRepository
+            - notificationRepository: NotificationRepository
+            - subscriptionRepository: SubscriptionRepository
+            - cacheService: CacheService
+            + getCockpitSummary(instructorId: String, courseId: String): CockpitSummaryResponse
+            + streamCockpitEvents(instructorId: String): SseEmitter
+            - loadStaleSummary(instructorId: String, courseId: String): CockpitSummaryResponse
+        }
+
+        interface SagaService {
+            + getSagaStatus(sagaId: String): SagaStatusResponse
+            + retrySaga(sagaId: String, request: RetrySagaRequest): RetrySagaResponse
+            + startRefundSaga(refundEvent: Object): void
+        }
+
+        class SagaServiceImpl {
+            - sagaRepository: SagaRepository
+            - enrollSvcClient: EnrollSvcClient
+            - zoomClient: ZoomClient
+            - discordClient: DiscordClient
+            - notificationService: NotificationService
+            - cacheService: CacheService
+            - eventPublisher: EventPublisher
+            + getSagaStatus(sagaId: String): SagaStatusResponse
+            + retrySaga(sagaId: String, request: RetrySagaRequest): RetrySagaResponse
+            + startRefundSaga(refundEvent: Object): void
+            - executeNextStep(saga: SagaInstance): void
+        }
+
+        class CacheService {
+            - redisTemplate: RedisTemplate
+            + get(key: String): Object
+            + put(key: String, value: Object, ttlSeconds: Integer): void
+            + evict(key: String): void
+        }
+    }
+
+    package "domain" {
+        class Instructor {
+            - instructorId: String
+            - email: String
+            - instructorName: String
+            - businessNo: String
+            - taxType: String
+            - onboardingStatus: String
+            + completeOnboarding(): void
+        }
+
+        class TermsProfile {
+            - termsProfileId: String
+            - instructorId: String
+            - refundPolicyVersion: String
+            - earlyBirdRatio: BigDecimal
+            + createSnapshot(): TermsSnapshot
+        }
+
+        class Course {
+            - courseId: String
+            - instructorId: String
+            - title: String
+            - capacity: Integer
+            - price: Integer
+            - publicUrl: String
+            - status: String
+            + publish(): void
+            + attachAiCopyRequest(requestId: String): void
+        }
+
+        class CourseSession {
+            - sessionId: String
+            - courseId: String
+            - sessionNo: Integer
+            - startsAt: LocalDateTime
+            - endsAt: LocalDateTime
+            - topic: String
+            + overlaps(other: CourseSession): Boolean
+        }
+
+        class LiveMeeting {
+            - meetingId: String
+            - courseId: String
+            - sessionId: String
+            - zoomMeetingNo: String
+            - joinUrl: String
+            + issueInvite(): void
+        }
+
+        class AttendanceRecord {
+            - attendanceId: String
+            - courseId: String
+            - sessionId: String
+            - studentId: String
+            - joinedAt: LocalDateTime
+            - leftAt: LocalDateTime
+            - minutes: Integer
+            + calculateMinutes(): Integer
+        }
+
+        class CompletionResult {
+            - completionId: String
+            - courseId: String
+            - studentId: String
+            - status: String
+            - certificateJobId: String
+            + markCompleted(): void
+        }
+
+        class Subscription {
+            - subscriptionId: String
+            - instructorId: String
+            - plan: String
+            - status: String
+            - nextBillingAt: LocalDateTime
+            + canUse(usageType: String, requestedAmount: Integer): Boolean
+        }
+
+        class NotificationRequestDomain {
+            - requestId: String
+            - templateKey: String
+            - channels: List
+            - status: String
+            + queue(): void
+            + markFailed(reason: String): void
+        }
+
+        class CockpitCard {
+            - type: String
+            - title: String
+            - count: Integer
+            - severity: String
+            - updatedAt: LocalDateTime
+            + isCritical(): Boolean
+        }
+
+        class SagaInstance {
+            - sagaId: String
+            - sagaType: String
+            - status: String
+            - currentStep: String
+            + moveNext(): void
+            + fail(reason: String): void
+        }
+
+        class SagaStep {
+            - stepName: String
+            - status: String
+            - retryCount: Integer
+            + canRetry(): Boolean
+        }
+
+        class TermsSnapshot
+    }
+
+    package "repository" {
+        package "jpa" {
+            interface InstructorRepository
+            interface CourseRepository
+            interface LiveMeetingRepository
+            interface AttendanceRepository
+            interface CompletionRepository
+            interface SubscriptionRepository
+            interface NotificationRepository
+            interface SagaRepository
+        }
+
+        package "entity" {
+            class InstructorEntity
+            class CourseEntity
+            class CourseSessionEntity
+            class LiveMeetingEntity
+            class AttendanceRecordEntity
+            class CompletionResultEntity
+            class SubscriptionEntity
+            class NotificationRequestEntity
+            class SagaInstanceEntity
+        }
+    }
+
+    package "dto.request" {
+        class InstructorOnboardingRequest
+        class CreateCourseRequest
+        class CreateZoomMeetingsRequest
+        class ZoomAttendanceWebhookRequest
+        class CompletionCalculationRequest
+        class SubscriptionUsageCheckRequest
+        class CreateSubscriptionPaymentRequest
+        class NotificationRequestDto
+        class RetrySagaRequest
+    }
+
+    package "dto.response" {
+        class InstructorOnboardingResponse
+        class CreateCourseResponse
+        class CreateZoomMeetingsResponse
+        class WebhookAcceptedResponse
+        class CompletionCalculationResponse
+        class SubscriptionUsageCheckResponse
+        class CreateSubscriptionPaymentResponse
+        class NotificationResponse
+        class CockpitSummaryResponse
+        class SagaStatusResponse
+        class RetrySagaResponse
+    }
+
+    package "client" {
+        class AiSvcClient {
+            + parseCurriculum(fileId: String): Object
+            + generateCoursePageDrafts(course: Course): String
+        }
+
+        class EnrollSvcClient {
+            + getEnrollmentSummary(courseId: String): Object
+            + cancelEnrollment(enrollmentId: String, sagaId: String): void
+        }
+
+        class ZoomClient {
+            + createMeeting(session: CourseSession): LiveMeeting
+            + revokeInvite(meetingId: String): void
+        }
+
+        class DiscordClient {
+            + verifyBotPermission(serverId: String): Boolean
+            + grantRole(studentId: String, roleId: String): void
+            + revokeRole(studentId: String, roleId: String): void
+        }
+
+        class PgClient {
+            + approvePayment(request: CreateSubscriptionPaymentRequest): String
+        }
+
+        class NotificationChannelClient {
+            + send(request: NotificationRequestDomain): void
+        }
+
+        class CertificateQueueClient {
+            + enqueue(courseId: String): String
+        }
+
+        class SecretStoreClient {
+            + saveSecret(namespace: String, value: Object): void
+        }
+
+        class EventPublisher {
+            + publish(eventType: String, payload: Object): void
+        }
+    }
+}
+
+OnboardingServiceImpl ..|> OnboardingService
+CourseServiceImpl ..|> CourseService
+LiveMeetingServiceImpl ..|> LiveMeetingService
+AttendanceServiceImpl ..|> AttendanceService
+CompletionServiceImpl ..|> CompletionService
+SubscriptionServiceImpl ..|> SubscriptionService
+NotificationServiceImpl ..|> NotificationService
+CockpitServiceImpl ..|> CockpitService
+SagaServiceImpl ..|> SagaService
+
+InstructorOnboardingController --> OnboardingService
+CourseController --> CourseService
+LiveMeetingController --> LiveMeetingService
+ZoomAttendanceWebhookController --> AttendanceService
+CompletionController --> CompletionService
+SubscriptionController --> SubscriptionService
+SubscriptionPaymentController --> SubscriptionService
+NotificationController --> NotificationService
+CockpitController --> CockpitService
+CockpitEventController --> CockpitService
+SagaController --> SagaService
+
+Course "1" *-- "1..*" CourseSession
+Course "1" o-- "0..*" LiveMeeting
+CourseSession "1" o-- "0..*" AttendanceRecord
+Course "1" o-- "0..*" CompletionResult
+Instructor "1" o-- "0..*" Course
+Instructor "1" o-- "1" Subscription
+SagaInstance "1" *-- "1..*" SagaStep
+TermsProfile --> TermsSnapshot
+
+CourseServiceImpl --> AiSvcClient
+CockpitServiceImpl --> EnrollSvcClient
+SagaServiceImpl --> EnrollSvcClient
+LiveMeetingServiceImpl --> ZoomClient
+CompletionServiceImpl --> DiscordClient
+SubscriptionServiceImpl --> PgClient
+NotificationServiceImpl --> NotificationChannelClient
+
+@enduml

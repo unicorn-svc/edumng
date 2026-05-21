@@ -1,0 +1,127 @@
+@startuml
+!theme mono
+
+title edumng-svc - ERD
+
+class "instructor" as instructor <<table>> {
+    * instructor_id : varchar(40) <<PK>>
+    --
+    email : varchar(255) <<UNIQUE>>
+    instructor_name : varchar(80)
+    business_no : varchar(20)
+    tax_type : varchar(20)
+    industry_code : varchar(20)
+    onboarding_status : varchar(20)
+    bank_credential : jsonb
+    terms_profile : jsonb
+    instructor_profiles : jsonb
+    created_at : timestamptz
+    updated_at : timestamptz
+}
+
+class "course" as course <<table>> {
+    * course_id : varchar(40) <<PK>>
+    --
+    instructor_id : varchar(40) <<FK>>
+    title : varchar(200)
+    capacity : integer
+    price : integer
+    public_url : varchar(500)
+    status : varchar(20)
+    completion_policy : jsonb
+    ai_copy_request_id : varchar(80)
+    created_at : timestamptz
+    updated_at : timestamptz
+}
+
+class "course_session" as course_session <<table>> {
+    * session_id : varchar(40) <<PK>>
+    --
+    course_id : varchar(40) <<FK>>
+    session_no : integer
+    starts_at : timestamptz
+    ends_at : timestamptz
+    topic : varchar(200)
+}
+
+class "live_meeting" as live_meeting <<table>> {
+    * meeting_id : varchar(40) <<PK>>
+    --
+    course_id : varchar(40) <<FK>>
+    session_id : varchar(40) <<FK>>
+    zoom_meeting_no : varchar(80)
+    join_url : varchar(500)
+    invite_status : varchar(20)
+}
+
+class "attendance_record" as attendance_record <<table>> {
+    * attendance_id : varchar(40) <<PK>>
+    --
+    course_id : varchar(40) <<FK>>
+    session_id : varchar(40) <<FK>>
+    student_id : varchar(40)
+    joined_at : timestamptz
+    left_at : timestamptz
+    minutes : integer
+}
+
+class "completion_result" as completion_result <<table>> {
+    * completion_id : varchar(40) <<PK>>
+    --
+    course_id : varchar(40) <<FK>>
+    student_id : varchar(40)
+    status : varchar(20)
+    attendance_rate : numeric(5,4)
+    certificate_job_id : varchar(80)
+}
+
+class "subscription" as subscription <<table>> {
+    * subscription_id : varchar(40) <<PK>>
+    --
+    instructor_id : varchar(40) <<FK>>
+    plan : varchar(20)
+    status : varchar(20)
+    next_billing_at : timestamptz
+    usage_snapshot : jsonb
+}
+
+class "notification_request" as notification_request <<table>> {
+    * request_id : varchar(40) <<PK>>
+    --
+    instructor_id : varchar(40) <<FK>>
+    template_key : varchar(80)
+    channels : jsonb
+    recipients : jsonb
+    status : varchar(20)
+}
+
+class "saga_instance" as saga_instance <<table>> {
+    * saga_id : varchar(40) <<PK>>
+    --
+    saga_type : varchar(40)
+    status : varchar(20)
+    current_step : varchar(80)
+    steps : jsonb
+    retry_count : integer
+}
+
+instructor ||--o{ course : "owns"
+course ||--o{ course_session : "has sessions"
+course ||--o{ live_meeting : "has meetings"
+course_session ||--o{ live_meeting : "creates"
+course_session ||--o{ attendance_record : "collects"
+course ||--o{ completion_result : "calculates"
+instructor ||--o{ subscription : "subscribes"
+instructor ||--o{ notification_request : "sends"
+
+note right of attendance_record
+student_id는 enroll-svc 소유 식별자임
+서비스 간 FK 생성 금지
+end note
+
+note bottom of saga_instance
+steps는 SagaStep 컬렉션을 jsonb로 저장함
+별도 Entity 없음
+end note
+
+@enduml

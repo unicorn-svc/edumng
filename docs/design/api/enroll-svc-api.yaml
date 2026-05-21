@@ -1,0 +1,648 @@
+openapi: 3.0.3
+info:
+  title: enroll-svc API
+  version: 1.0.0
+  description: 모집, 입금 매칭, 확정, 환불, 증빙, 수강생 CRM 계약
+servers:
+  - url: http://localhost:8080
+    description: 로컬 개발 서버 (호스트만 명시, API 버전 prefix는 paths에 포함)
+  - url: https://mock.swaggerhub.com/edumng/enroll-svc/1.0.0
+    description: SwaggerHub Mock Server
+security:
+  - bearerAuth: []
+tags:
+  - name: Enrollment
+  - name: Payment
+  - name: Refund
+  - name: Student
+  - name: Webhook
+paths:
+  /api/v1/enrollments:
+    post:
+      summary: 공개 모집 페이지 수강 신청 접수
+      operationId: submitEnrollment
+      x-user-story:
+        - UFR-ENR-010
+        - UFR-ENR-020
+      x-controller: EnrollmentController
+      tags:
+        - Enrollment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitEnrollmentRequest'
+      responses:
+        '201':
+          description: 신청 접수 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmitEnrollmentResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/courses/{courseId}/enrollment-summary:
+    get:
+      summary: 콕핏용 신청·입금·확정 요약 조회
+      operationId: getEnrollmentSummary
+      x-user-story:
+        - UFR-COC-010
+        - UFR-ENR-010
+        - UFR-ENR-040
+      x-controller: EnrollmentSummaryController
+      tags:
+        - Enrollment
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+      responses:
+        '200':
+          description: 신청 요약 반환
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentSummaryResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/webhooks/transactions:
+    post:
+      summary: 거래내역 Gateway 웹훅 수신
+      operationId: receiveTransactionWebhook
+      x-user-story:
+        - UFR-ENR-030a
+        - UFR-ENR-030b
+        - UFR-ENR-030c
+        - UFR-ENR-030d
+      x-controller: TransactionWebhookController
+      tags:
+        - Webhook
+      security:
+        - webhookSignature: []
+      parameters:
+        - name: X-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          example: sha256=aa73d9...
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionWebhookRequest'
+      responses:
+        '202':
+          description: 웹훅 접수 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookAcceptedResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/payments/matches:
+    get:
+      summary: 입금 매칭 후보 목록 조회
+      operationId: listPaymentMatches
+      x-user-story:
+        - UFR-ENR-030c
+        - UFR-ENR-030d
+      x-controller: PaymentMatchController
+      tags:
+        - Payment
+      parameters:
+        - $ref: '#/components/parameters/CourseIdQuery'
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - MATCHED
+              - CONFLICT
+              - CONFIRMED
+          example: MATCHED
+      responses:
+        '200':
+          description: 매칭 후보 목록 반환
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentMatchListResponse'
+  /api/v1/payments/matches/{matchId}/confirm:
+    post:
+      summary: 입금 매칭 후보 1클릭 확정
+      operationId: confirmPaymentMatch
+      x-user-story:
+        - UFR-ENR-040
+        - UFR-ENR-050
+        - UFR-ENR-060
+      x-controller: PaymentConfirmationController
+      tags:
+        - Payment
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmPaymentRequest'
+      responses:
+        '200':
+          description: 입금 확정 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmPaymentResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/refunds:
+    post:
+      summary: 환불·청약철회 요청 접수
+      operationId: requestRefund
+      x-user-story:
+        - UFR-ENR-070
+      x-controller: RefundController
+      tags:
+        - Refund
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundRequest'
+      responses:
+        '202':
+          description: 환불 요청 접수
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/compensations/enrollments/{enrollmentId}/cancel:
+    post:
+      summary: 환불 Saga용 신청 취소·정원 복원 보상 처리
+      operationId: cancelEnrollmentForCompensation
+      x-user-story:
+        - UFR-ENR-020
+        - UFR-ENR-070
+        - UFR-SAG-020
+      x-controller: EnrollmentCompensationController
+      tags:
+        - Refund
+      parameters:
+        - $ref: '#/components/parameters/EnrollmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompensateEnrollmentRequest'
+      responses:
+        '200':
+          description: 보상 처리 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompensateEnrollmentResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/students/{studentId}/profile:
+    get:
+      summary: 수강생 마스터·세그먼트 조회
+      operationId: getStudentProfile
+      x-user-story:
+        - UFR-ENR-080
+      x-controller: StudentProfileController
+      tags:
+        - Student
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: 수강생 프로필 반환
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentProfileResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-Webhook-Signature
+  parameters:
+    CourseId:
+      name: courseId
+      in: path
+      required: true
+      schema:
+        type: string
+      example: crs_202606_ai_auto
+    CourseIdQuery:
+      name: courseId
+      in: query
+      required: true
+      schema:
+        type: string
+      example: crs_202606_ai_auto
+    MatchId:
+      name: matchId
+      in: path
+      required: true
+      schema:
+        type: string
+      example: mtc_20260601_001
+    EnrollmentId:
+      name: enrollmentId
+      in: path
+      required: true
+      schema:
+        type: string
+      example: enr_20260601_001
+    StudentId:
+      name: studentId
+      in: path
+      required: true
+      schema:
+        type: string
+      example: stu_20260601_001
+  responses:
+    Unauthorized:
+      description: 인증 또는 서명 검증 실패
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: 대상 리소스 없음
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: 상태 충돌 또는 멱등성 충돌
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationError:
+      description: 입력 검증 실패
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    SubmitEnrollmentRequest:
+      type: object
+      required:
+        - courseId
+        - studentName
+        - studentEmail
+        - depositorName
+        - agreements
+      properties:
+        courseId:
+          type: string
+          example: crs_202606_ai_auto
+        studentName:
+          type: string
+          example: 김수강
+        studentEmail:
+          type: string
+          format: email
+          example: student@example.com
+        phone:
+          type: string
+          example: '01012345678'
+        depositorName:
+          type: string
+          example: 김수강
+        agreements:
+          $ref: '#/components/schemas/EnrollmentAgreements'
+    EnrollmentAgreements:
+      type: object
+      required:
+        - privacyRequired
+        - refundPolicy
+        - liveRecording
+      properties:
+        privacyRequired:
+          type: boolean
+          example: true
+        refundPolicy:
+          type: boolean
+          example: true
+        liveRecording:
+          type: boolean
+          example: true
+        marketing:
+          type: boolean
+          example: false
+    SubmitEnrollmentResponse:
+      type: object
+      required:
+        - enrollmentId
+        - status
+        - paymentGuide
+      properties:
+        enrollmentId:
+          type: string
+          example: enr_20260601_001
+        status:
+          type: string
+          enum:
+            - RESERVED
+            - WAITLISTED
+          example: RESERVED
+        paymentGuide:
+          $ref: '#/components/schemas/PaymentGuide'
+    PaymentGuide:
+      type: object
+      properties:
+        bankName:
+          type: string
+          example: 카카오뱅크
+        accountNumberMasked:
+          type: string
+          example: 3333-**-1234567
+        depositorName:
+          type: string
+          example: 김수강
+        amount:
+          type: integer
+          example: 79000
+        dueAt:
+          type: string
+          format: date-time
+          example: '2026-06-01T18:00:00+09:00'
+    EnrollmentSummaryResponse:
+      type: object
+      properties:
+        courseId:
+          type: string
+          example: crs_202606_ai_auto
+        reservedCount:
+          type: integer
+          example: 24
+        confirmedCount:
+          type: integer
+          example: 21
+        waitlistCount:
+          type: integer
+          example: 3
+        unmatchedPaymentCount:
+          type: integer
+          example: 2
+        conflictPaymentCount:
+          type: integer
+          example: 1
+        lastUpdatedAt:
+          type: string
+          format: date-time
+          example: '2026-06-01T12:11:00+09:00'
+    TransactionWebhookRequest:
+      type: object
+      required:
+        - providerTransactionId
+        - bankCode
+        - accountNoMasked
+        - depositorName
+        - amount
+        - transactedAt
+      properties:
+        providerTransactionId:
+          type: string
+          example: bank_tx_987654321
+        bankCode:
+          type: string
+          example: KAKAO
+        accountNoMasked:
+          type: string
+          example: 3333-**-1234567
+        depositorName:
+          type: string
+          example: 김수강
+        amount:
+          type: integer
+          example: 79000
+        memo:
+          type: string
+          example: AI자동화기초
+        transactedAt:
+          type: string
+          format: date-time
+          example: '2026-06-01T11:58:00+09:00'
+    WebhookAcceptedResponse:
+      type: object
+      properties:
+        inboxId:
+          type: string
+          example: ibx_20260601_001
+        accepted:
+          type: boolean
+          example: true
+    PaymentMatchListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentMatch'
+    PaymentMatch:
+      type: object
+      properties:
+        matchId:
+          type: string
+          example: mtc_20260601_001
+        enrollmentId:
+          type: string
+          example: enr_20260601_001
+        studentName:
+          type: string
+          example: 김수강
+        depositorName:
+          type: string
+          example: 김수강
+        amount:
+          type: integer
+          example: 79000
+        confidence:
+          type: number
+          format: float
+          example: 0.94
+        reason:
+          type: string
+          example: 신청자명과 입금자명, 금액이 모두 일치함
+        status:
+          type: string
+          enum:
+            - MATCHED
+            - CONFLICT
+            - CONFIRMED
+          example: MATCHED
+    ConfirmPaymentRequest:
+      type: object
+      required:
+        - instructorId
+        - idempotencyKey
+      properties:
+        instructorId:
+          type: string
+          example: inst_yet_001
+        idempotencyKey:
+          type: string
+          example: confirm-mtc-20260601-001
+        memo:
+          type: string
+          example: 강사 확인 완료
+    ConfirmPaymentResponse:
+      type: object
+      properties:
+        matchId:
+          type: string
+          example: mtc_20260601_001
+        enrollmentId:
+          type: string
+          example: enr_20260601_001
+        status:
+          type: string
+          enum:
+            - CONFIRMED
+          example: CONFIRMED
+        receiptQueued:
+          type: boolean
+          example: true
+        confirmedAt:
+          type: string
+          format: date-time
+          example: '2026-06-01T12:15:00+09:00'
+    RefundRequest:
+      type: object
+      required:
+        - enrollmentId
+        - requesterType
+        - reasonCode
+      properties:
+        enrollmentId:
+          type: string
+          example: enr_20260601_001
+        requesterType:
+          type: string
+          enum:
+            - STUDENT
+            - INSTRUCTOR
+          example: STUDENT
+        reasonCode:
+          type: string
+          example: CHANGE_OF_MIND
+        reasonText:
+          type: string
+          example: 일정이 맞지 않음
+    RefundResponse:
+      type: object
+      properties:
+        refundId:
+          type: string
+          example: ref_20260602_001
+        status:
+          type: string
+          enum:
+            - ACCEPTED
+            - REJECTED
+          example: ACCEPTED
+        refundableAmount:
+          type: integer
+          example: 79000
+        policyReason:
+          type: string
+          example: 강의 시작 전 청약철회 가능 기간
+    CompensateEnrollmentRequest:
+      type: object
+      required:
+        - sagaId
+        - idempotencyKey
+      properties:
+        sagaId:
+          type: string
+          example: saga_refund_20260602_001
+        idempotencyKey:
+          type: string
+          example: cancel-enr-20260601-001
+        restoreSeat:
+          type: boolean
+          example: true
+        promoteWaitlist:
+          type: boolean
+          example: true
+    CompensateEnrollmentResponse:
+      type: object
+      properties:
+        enrollmentId:
+          type: string
+          example: enr_20260601_001
+        status:
+          type: string
+          enum:
+            - CANCELED
+          example: CANCELED
+        seatRestored:
+          type: boolean
+          example: true
+        promotedEnrollmentId:
+          type: string
+          nullable: true
+          example: enr_20260601_018
+    StudentProfileResponse:
+      type: object
+      properties:
+        studentId:
+          type: string
+          example: stu_20260601_001
+        name:
+          type: string
+          example: 김수강
+        email:
+          type: string
+          format: email
+          example: student@example.com
+        totalEnrollments:
+          type: integer
+          example: 2
+        completedCourses:
+          type: integer
+          example: 1
+        segments:
+          type: array
+          items:
+            type: string
+          example:
+            - EARLY_BIRD
+            - REPEAT_CANDIDATE
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          example: ENROLLMENT_CONFLICT
+        message:
+          type: string
+          example: 이미 확정된 매칭 후보임
+        correlationId:
+          type: string
+          example: corr_01HYZ6Z5

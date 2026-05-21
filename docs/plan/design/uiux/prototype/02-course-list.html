@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>강의 · edumng</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+</head>
+<body>
+<main id="app">
+  <section class="page-section">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h1 class="page-title">강의</h1>
+      <a class="btn btn-primary btn-sm" href="03-course-create.html">+ 새 강의</a>
+    </div>
+
+    <div class="chip-row" role="tablist" aria-label="강의 상태 필터">
+      <button class="chip active" role="tab" aria-selected="true">전체 12</button>
+      <button class="chip" role="tab">모집중 2</button>
+      <button class="chip" role="tab">진행 1</button>
+      <button class="chip" role="tab">종료 9</button>
+    </div>
+
+    <ul id="course-list" aria-label="강의 목록"></ul>
+  </section>
+</main>
+<script src="common.js"></script>
+<script>
+function onReady() {
+  mountShell({ activeTab: "courses" });
+  const ul = document.getElementById("course-list");
+  ul.innerHTML = SAMPLE.courses.map(c => {
+    const statusBadge = renderStatusBadge(c.status);
+    let body = "";
+    if (c.status === "open") {
+      body = `<div class="meta">${c.sessions}회차 · ${c.price.toLocaleString()}원 · ${c.enrolled}/${c.capacity}명</div>
+              <div class="meta" style="margin-top:6px;">입금완료 ${c.paid} · 대기 ${c.pending} · 취소 ${c.cancelled}</div>
+              <div class="meta">D-${c.dDay} 마감</div>`;
+    } else if (c.status === "progress") {
+      body = `<div class="meta">${c.currentSession}/${c.sessions}회차 · 출석률 ${c.attendanceRate}%</div>`;
+    } else {
+      body = `<div class="meta">수료율 ${c.completionRate}% · 후기 ${c.reviews}건 · 재구매 추정 ${c.repurchaseEst}명</div>`;
+    }
+    return `
+      <li class="list-row" role="listitem">
+        <div class="row-body">
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px;">${statusBadge}</div>
+          <div class="row-title"><a href="04-course-detail.html">${c.title}</a></div>
+          ${body}
+        </div>
+      </li>
+    `;
+  }).join("");
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+@startuml
+!theme mono
+
+title edumng-svc - 라이브 출결 수료
+
+participant "LiveController" as ctrl
+participant "ZoomWebhookController" as webhook
+participant "LiveService" as live
+participant "AttendanceService" as attendance
+participant "CompletionService" as completion
+participant "CertificateJobService" as cert
+participant "ZoomClient(E)" as zoom
+participant "DiscordClient(E)" as discord
+participant "OutboxPublisher" as outbox
+database "edumng DB" as db
+database "Redis Cache(E)" as cache
+queue "Worker Queue(E)" as queue
+queue "Event Backbone(E)" as event
+
+-> ctrl : Zoom 미팅 생성 요청
+activate ctrl
+ctrl -> live : 회차별 미팅 생성
+live -> zoom : 미팅·등록자 링크 생성
+zoom --> live : 링크 반환
+live -> db : 회차 링크 저장
+db --> live : 저장 결과
+live -> outbox : ZoomInviteIssued 이벤트 적재
+outbox ->> event : 이벤트 발행 예약
+live --> ctrl : 링크 발급 결과
+ctrl --> : 미팅 생성 응답
+deactivate ctrl
+
+-> webhook : Zoom 출결 웹훅 수신
+activate webhook
+webhook -> attendance : 서명검증·출석 합산
+attendance -> db : 웹훅 Inbox와 출석 로그 저장
+db --> attendance : 저장 결과
+attendance -> cache : 출결 요약 캐시 갱신
+attendance -> outbox : AttendanceCalculated 이벤트 적재
+outbox ->> event : 이벤트 발행 예약
+webhook --> : 웹훅 처리 응답
+deactivate webhook
+
+-> ctrl : 수료 산정 요청
+activate ctrl
+ctrl -> completion : 수료 기준 계산
+completion -> db : 출결·수료 기준 조회
+db --> completion : 계산 입력 반환
+completion -> db : 수료 상태 저장
+completion -> cert : PDF 발급 요청
+cert ->> queue : 수료증 일괄 발급 작업 등록
+completion -> discord : 디스코드 역할 부여
+discord --> completion : 부여 결과
+completion -> outbox : CompletionConfirmed 이벤트 적재
+outbox ->> event : 이벤트 발행 예약
+completion --> ctrl : 수료 산정 결과
+ctrl --> : 수료 산정 응답
+deactivate ctrl
+
+@enduml

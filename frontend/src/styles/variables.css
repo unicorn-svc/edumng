@@ -1,0 +1,90 @@
+:root {
+  /* ── Colors ── */
+  --color-primary: #0E9F8E;
+  --color-primary-hover: #0B7E72;
+  --color-primary-soft: #E6F5F3;
+  --color-secondary: #3B82F6;
+  --color-accent: #F59E0B;
+
+  --color-success: #16A34A;
+  --color-warning: #F59E0B;
+  --color-error: #DC2626;
+  --color-info: #0EA5E9;
+
+  --color-success-soft: #DCFCE7;
+  --color-warning-soft: #FEF3C7;
+  --color-error-soft: #FEE2E2;
+  --color-info-soft: #E0F2FE;
+
+  --color-text-primary: #1A1A1A;
+  --color-text-secondary: #6B6B6B;
+  --color-text-tertiary: #A0A0A0;
+  --color-text-disabled: #C0C0C0;
+  --color-text-inverse: #FFFFFF;
+
+  --color-bg: #FFFFFF;
+  --color-surface: #FAFAFA;
+  --color-surface-alt: #F5F1EB;
+  --color-overlay: rgba(0,0,0,0.6);
+  --color-divider: #EAEAEA;
+  --color-border: #EAEAEA;
+  --color-border-strong: #D4D4D4;
+
+  /* ── Typography ── */
+  --font-family-base: 'Pretendard', -apple-system, BlinkMacSystemFont,
+    'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-family-mono: 'JetBrains Mono', 'D2Coding', monospace;
+
+  --text-display: 28px;
+  --text-h1: 22px;
+  --text-h2: 18px;
+  --text-h3: 16px;
+  --text-body: 14px;
+  --text-body-strong: 14px;
+  --text-caption: 12px;
+  --text-button: 14px;
+  --text-nav: 13px;
+
+  /* ── Spacing ── */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+
+  /* ── Radius ── */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 999px;
+
+  /* ── Shadow ── */
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 2px 8px rgba(0,0,0,0.04);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.08);
+  --shadow-focus: 0 0 0 3px rgba(14,159,142,0.25);
+
+  /* ── Icon ── */
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+
+  /* ── Motion ── */
+  --duration-fast: 150ms;
+  --duration-base: 300ms;
+  --duration-slow: 500ms;
+  --easing-default: ease-in-out;
+  --easing-emphasis: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* ── Breakpoints (참고용, JS에서 사용) ── */
+  --bp-sm: 768px;
+  --bp-md: 1024px;
+  --bp-lg: 1280px;
+}
+
+/* ── 다크모드 (Phase 2 보존) ── */
+@media (prefers-color-scheme: dark) {
+  /* Phase 2 — MVP 범위 외 */
+}

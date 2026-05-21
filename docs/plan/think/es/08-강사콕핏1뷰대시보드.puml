@@ -1,0 +1,79 @@
+@startuml
+!theme mono
+title 08. 강사 콕핏 1뷰 대시보드 (전체 가시화 / 감정 3→4 회복)
+
+actor "강사" as instructor
+participant "콕핏업무 (BFF Aggregator)" as cockpit
+participant "모집업무" as recruit
+participant "입금매칭업무" as match
+participant "라이브업무" as live
+participant "출결업무" as attend
+participant "수료업무" as cert
+participant "이벤트체인업무" as chain
+participant "(E)SSE 스트림" as sse
+participant "(E)푸시 알림" as push
+
+' 13-3 반영: 콕핏 BFF Aggregator(FE 의견 1) / SSE 푸시 분리(FE 의견 2) / 일괄 액션 부분 실패(FE 의견 4) / 푸시 우선순위(SP 의견 6) / 강사 액션 타임스탬프(PO 의견 2)
+
+instructor -> cockpit : [커맨드] 대시보드 진입 (단일 엔드포인트 GET /cockpit/summary)\n[데이터] (강사 ID, 현재 강좌 ID)
+activate cockpit
+
+' FE 의견 1: 콕핏 BFF 패턴 — 서버 사이드 병렬 fan-out 집계
+group BFF 병렬 집계 (서버 사이드 par fan-out)
+    cockpit -> recruit : [커맨드] 신청 현황 조회
+    recruit --> cockpit : [데이터] (신청 N, 채널별 분포)
+    cockpit -> match : [커맨드] 입금 매칭 현황 조회
+    match --> cockpit : [데이터] (확정 N, 검토 M, 미매칭 K)
+    cockpit -> live : [커맨드] 초대 현황 조회
+    live --> cockpit : [데이터] (초대 N, 실패 0)
+    cockpit -> attend : [커맨드] 출결 현황 조회
+    attend --> cockpit : [데이터] (회차별 출석률, 분쟁 의심, 집계 진행 중 ETA)
+    cockpit -> cert : [커맨드] 수료 진행 조회
+    cert --> cockpit : [데이터] (수료 N, 경계값 M)
+end
+
+cockpit -> cockpit : [정책/규칙] 5개 카드 통합 렌더링 (신청·입금·확정·초대·출결)
+cockpit -> cockpit : [정책/규칙] 미처리 건수 빨간 뱃지 표시
+cockpit -> cockpit : [정책/규칙] 운영 사고 0건 뱃지 (사고 발생 시 즉시 변환)
+cockpit -> cockpit : [이벤트] 프로그레스 바 갱신됨\n([데이터] 신청 26 → 입금 21 → 확정 21 → 초대 21)
+
+cockpit --> instructor : [이벤트] 1뷰 대시보드 표시됨\n[데이터] (5개 카드 + 일괄 액션 버튼)
+
+== 실시간 이벤트 푸시 (2-tier 채널 분리) ==
+
+chain ->> cockpit : [이벤트] 신규 이벤트 도착 (입금 매칭/출결 등)
+cockpit -> cockpit : [정책/규칙] 푸시 우선순위 분류 (CRITICAL/NORMAL/SILENT)
+
+alt 활성 세션 (브라우저 열림)
+    cockpit -->> sse : [커맨드] SSE 스트림 푸시 (CRITICAL/NORMAL)
+    sse --> instructor : [이벤트] 실시간 카드 갱신됨
+else 백그라운드 + CRITICAL만
+    cockpit -> push : [커맨드] 강사 푸시 발송 (CRITICAL만)\n[정책/규칙] 야간 21-08시 차단, NORMAL/SILENT는 인박스 적재
+    push --> instructor : [이벤트] 푸시 알림 수신됨
+end
+
+== 일괄 액션 ==
+
+instructor -> cockpit : [커맨드] 일괄 액션 실행\n[데이터] (예: "21명 일괄 확정", "20명 일괄 초대", "D-1 일괄 발송")
+cockpit -> cockpit : [이벤트] 강사 액션 타임스탬프 적재됨 (북극성 지표 "강좌당 1h" 측정용)
+cockpit -> chain : [커맨드] 일괄 이벤트 발화
+chain --> cockpit : [이벤트] 일괄 처리 결과 수신됨\n[데이터] (성공 N, 실패 M, 실패 상세 목록)
+
+' FE 의견 4: 일괄 액션 부분 실패 UI
+alt 부분 실패
+    cockpit --> instructor : [이벤트] 부분 실패 안내됨\n[데이터] (성공 N, 실패 M, 실패 사유 툴팁, 재시도 버튼)
+else 전체 성공
+    cockpit --> instructor : [이벤트] 일괄 처리 완료 안내됨\n[데이터] (성공 N, 실패 0)
+end
+
+deactivate cockpit
+
+note over instructor, push
+  [감정 보완 — 강사 정체성 회복 핵심 화면]
+  · 진입 첫 30초 내 미처리 인지율 90%+
+  · "운영 사고 0건" 뱃지로 안심 시각화
+  · 1클릭 일괄 액션으로 강사 의사결정 속도 극대화
+  · 야간 푸시 차단 → 강사 휴식 보호
+end note
+
+@enduml

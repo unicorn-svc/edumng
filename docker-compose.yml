@@ -1,0 +1,146 @@
+# docker-compose.yml
+# 프로젝트 루트에 위치. 기본 서비스는 프로파일 없이 항상 기동.
+# 기본 서비스: docker compose up -d
+# mock 프로파일: docker compose --profile mock up -d
+# ai 프로파일:  docker compose --profile ai up -d
+
+services:
+
+  # -------------------------------------------------------
+  # 기본 서비스 (항상 기동)
+  # -------------------------------------------------------
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio-data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  kafka:
+    image: bitnamilegacy/kafka:3.7
+    environment:
+      KAFKA_CFG_NODE_ID: 1
+      KAFKA_CFG_PROCESS_ROLES: broker,controller
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:${KAFKA_PORT:-9094}
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CFG_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CFG_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+    ports:
+      - "${KAFKA_PORT:-9094}:9094"
+    volumes:
+      - kafka-data:/bitnami/kafka
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    restart: unless-stopped
+
+  # -------------------------------------------------------
+  # mock 프로파일: Prism Mock 서버 (서비스별 3개 인스턴스)
+  # 기동: docker compose --profile mock up -d
+  # -------------------------------------------------------
+  prism-enroll:
+    image: stoplight/prism:4
+    profiles: ["mock"]
+    command: mock -h 0.0.0.0 /api/enroll-svc-api.yaml
+    volumes:
+      - ./docs/design/api:/api:ro
+    ports:
+      - "4010:4010"
+    restart: unless-stopped
+
+  prism-edumng:
+    image: stoplight/prism:4
+    profiles: ["mock"]
+    command: mock -h 0.0.0.0 /api/edumng-svc-api.yaml
+    volumes:
+      - ./docs/design/api:/api:ro
+    ports:
+      - "4011:4010"
+    restart: unless-stopped
+
+  prism-ai:
+    image: stoplight/prism:4
+    profiles: ["mock"]
+    command: mock -h 0.0.0.0 /api/ai-svc-api.yaml
+    volumes:
+      - ./docs/design/api:/api:ro
+    ports:
+      - "4012:4010"
+    restart: unless-stopped
+
+  # -------------------------------------------------------
+  # ai 프로파일: AI 서비스 (로컬 빌드)
+  # 기동: docker compose --profile ai up -d
+  # -------------------------------------------------------
+  ai-svc:
+    build:
+      context: ./ai-svc
+      dockerfile: Dockerfile
+    profiles: ["ai"]
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    env_file:
+      - ./.env
+    environment:
+      - APP_ENV=development
+      - DB_HOST=postgres
+      - REDIS_URL=redis://redis:6379/3
+      - S3_ENDPOINT_URL=http://minio:9000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
+  kafka-data:
+  minio-data:

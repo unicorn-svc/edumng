@@ -1,0 +1,77 @@
+@startuml
+!theme mono
+title edumng 유저플로우 연결도 (1인 강사 모집-출결-수료 통합 운영 + 강사 온보딩·구독·환불 보강)
+
+left to right direction
+
+actor "강사 (1인)" as instructor
+actor "수강생" as student
+
+rectangle "강사 온보딩·구독" as onboard {
+  usecase "00. 강사 온보딩·자격증명 등록" as UF00
+  usecase "11. 강사 구독결제·플랜 한도" as UF11
+}
+
+rectangle "강좌 준비" as prepare {
+  usecase "01. 강좌 등록·소개페이지 게시" as UF01
+}
+
+rectangle "모집·확정 (감정 저점 회복 구간)" as recruit {
+  usecase "02. 수강신청 접수·정원 관리" as UF02
+  usecase "03. 무통장 입금 자동 매칭·1클릭 확정" as UF03
+  usecase "04. Zoom 초대·D-1 리마인더 자동 발송" as UF04
+}
+
+rectangle "라이브 운영" as live {
+  usecase "05. Zoom 라이브 출결 자동 수집" as UF05
+}
+
+rectangle "수료·사후 (감정 저점 회복 구간)" as complete {
+  usecase "06. 수료 산정·PDF 수료증 일괄 발급" as UF06
+  usecase "07. 디스코드 권한 부여·커뮤니티 락인" as UF07
+}
+
+rectangle "환불·보상 (Saga)" as refund {
+  usecase "10. 환불·청약철회 Saga 보상" as UF10
+}
+
+rectangle "가시화·자산화 (1뷰·CRM)" as cockpit {
+  usecase "08. 강사 콕핏 1뷰 대시보드" as UF08
+  usecase "09. 수강생 마스터 CRM·재구매 분석" as UF09
+}
+
+instructor --> UF00
+UF00 --> UF11
+UF11 --> UF01
+UF01 --> UF02
+student --> UF02
+UF02 --> UF03
+UF03 --> UF04
+UF04 --> UF05
+student --> UF05
+UF05 --> UF06
+UF06 --> UF07
+UF07 --> UF09
+
+' 환불 분기 (수강생 자발 취소)
+student --> UF10
+UF10 ..> UF02 : 정원 복원·대기 승급
+UF10 ..> UF03 : 입금 확정 취소·증빙 취소
+UF10 ..> UF04 : Zoom 초대 회수
+UF10 ..> UF07 : 디스코드 권한 회수
+UF10 ..> UF06 : 수료 이력 무효화 (해당 시)
+
+' 콕핏·CRM 진행 현황 갱신
+UF02 ..> UF08 : 진행 현황 갱신
+UF03 ..> UF08 : 입금 매칭 카드 표시
+UF05 ..> UF08 : 출결 카드 표시
+UF06 ..> UF08 : 수료 진행 카드 표시
+UF10 ..> UF08 : 환불 진행 카드 표시
+UF11 ..> UF08 : 플랜 한도·결제 카드 표시
+UF09 ..> UF01 : 다음 기수 우선 안내 (콜드 스타트 차단)
+
+' 구독 한도 검증 (동기 호출)
+UF01 ..> UF11 : 한도 검증 (강좌 등록 시)
+UF02 ..> UF11 : 한도 검증 (수강생 신청 시)
+
+@enduml

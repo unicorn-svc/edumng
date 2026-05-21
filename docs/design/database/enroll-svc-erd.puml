@@ -1,0 +1,116 @@
+@startuml
+!theme mono
+
+title enroll-svc - ERD
+
+class "enrollment" as enrollment <<table>> {
+    * enrollment_id : varchar(40) <<PK>>
+    --
+    course_id : varchar(40)
+    student_id : varchar(40)
+    student_name : varchar(80)
+    student_email : varchar(255)
+    phone : varchar(30)
+    depositor_name : varchar(80)
+    amount : integer
+    status : varchar(20)
+    agreements : jsonb
+    reserved_at : timestamptz
+    confirmed_at : timestamptz
+    canceled_at : timestamptz
+    created_at : timestamptz
+    updated_at : timestamptz
+}
+
+class "payment_match" as payment_match <<table>> {
+    * match_id : varchar(40) <<PK>>
+    --
+    enrollment_id : varchar(40) <<FK>>
+    transaction_id : varchar(80)
+    depositor_name : varchar(80)
+    amount : integer
+    confidence : numeric(5,4)
+    reason : text
+    reason_source : varchar(20)
+    status : varchar(20)
+    confirmed_by : varchar(40)
+    confirmed_at : timestamptz
+    created_at : timestamptz
+    updated_at : timestamptz
+}
+
+class "transaction_inbox" as transaction_inbox <<table>> {
+    * inbox_id : varchar(40) <<PK>>
+    --
+    provider_transaction_id : varchar(80) <<UNIQUE>>
+    bank_code : varchar(30)
+    account_no_masked : varchar(80)
+    depositor_name : varchar(80)
+    amount : integer
+    memo : varchar(255)
+    transacted_at : timestamptz
+    signature_valid : boolean
+    processed : boolean
+    payload_json : jsonb
+    received_at : timestamptz
+    processed_at : timestamptz
+}
+
+class "refund" as refund <<table>> {
+    * refund_id : varchar(40) <<PK>>
+    --
+    enrollment_id : varchar(40) <<FK>>
+    requester_type : varchar(20)
+    reason_code : varchar(40)
+    reason_text : text
+    refundable_amount : integer
+    policy_reason : text
+    status : varchar(20)
+    requested_at : timestamptz
+    completed_at : timestamptz
+    created_at : timestamptz
+    updated_at : timestamptz
+}
+
+class "student_profile" as student_profile <<table>> {
+    * student_id : varchar(40) <<PK>>
+    --
+    name : varchar(80)
+    email : varchar(255) <<UNIQUE>>
+    phone : varchar(30)
+    total_enrollments : integer
+    completed_courses : integer
+    segments : jsonb
+    last_enrolled_at : timestamptz
+    created_at : timestamptz
+    updated_at : timestamptz
+}
+
+class "outbox" as outbox <<table>> {
+    * outbox_id : varchar(40) <<PK>>
+    --
+    event_type : varchar(80)
+    aggregate_id : varchar(80)
+    payload_json : jsonb
+    status : varchar(20)
+    retry_count : integer
+    correlation_id : varchar(80)
+    created_at : timestamptz
+    published_at : timestamptz
+}
+
+enrollment ||--o{ payment_match : "has matches"
+enrollment ||--o{ refund : "has refunds"
+student_profile ||--o{ enrollment : "applies"
+
+note right of enrollment
+course_id는 edumng-svc 소유 식별자임
+서비스 간 FK 생성 금지
+end note
+
+note bottom of outbox
+EnrollmentSubmitted, PaymentMatched,
+PaymentConfirmed, RefundRequested 발행 대기
+end note
+
+@enduml

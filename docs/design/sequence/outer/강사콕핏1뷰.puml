@@ -1,0 +1,41 @@
+@startuml
+!theme mono
+
+title 강사 콕핏 1뷰 대시보드
+
+actor "강사" as inst
+participant "Web/Mobile Frontend" as fe
+participant "API Gateway" as gw
+participant "edumng-svc" as edu
+participant "enroll-svc" as enr
+database "Redis Cache(E)" as cache
+queue "Event Backbone(E)" as event
+
+inst -> fe : 홈 콕핏 진입
+fe -> gw : GET /cockpit/summary
+gw -> edu : 콕핏 요약 조회
+edu -> cache : 신청·입금·라이브·수료 요약 캐시 조회
+alt 캐시가 최신임
+    cache --> edu : 최신 요약 반환
+else 캐시 누락 또는 만료
+    edu -> enr : 신청·입금·확정 요약 조회
+    enr --> edu : enroll 요약 반환
+    edu -> edu : 라이브·출결·수료·알림 요약 집계
+    edu -> cache : 요약 캐시 갱신
+end
+edu --> gw : 콕핏 요약 반환
+gw --> fe : 1뷰 카드 렌더링
+fe --> inst : 처리할 액션·운영 사고 뱃지 표시
+
+event -->> edu : PaymentMatched 등 도메인 이벤트 수신
+edu -> cache : 카드 단위 캐시 갱신
+edu -->> fe : SSE 카드 부분 갱신
+fe --> inst : 미처리 건수·진행률 갱신
+
+alt 일부 서비스 조회 실패
+    edu -> cache : stale 캐시 조회
+    cache --> edu : 마지막 성공 값 반환
+    edu --> fe : stale 값·재시도 버튼 표시
+end
+
+@enduml

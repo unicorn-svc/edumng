@@ -1,0 +1,35 @@
+graph TB
+    User["강사/수강생"] --> FE["Web/Mobile Frontend"]
+    FE --> GW["API Gateway<br/>인증·라우팅·요청 제한"]
+
+    GW --> EDU["edumng-svc<br/>온보딩·강좌·라이브·콕핏·Saga"]
+    GW --> ENR["enroll-svc<br/>신청·입금·환불·CRM"]
+    EDU -->|"콕핏 요약 조회"| ENR
+
+    ENR -->|"500ms 매칭 근거"| AI["ai-svc<br/>입금 근거·소개페이지·엑셀 파싱"]
+    EDU -->|"소개페이지·엑셀 파싱"| AI
+
+    EDU --> EB["Event Backbone<br/>Pub/Sub·Outbox·DLQ"]
+    ENR --> EB
+    AI --> EB
+    EB --> EDU
+    EB --> ENR
+    EB --> AI
+
+    EDU --> REDIS["Redis Cache<br/>콕핏·상태·AI 응답"]
+    ENR --> REDIS
+    AI --> REDIS
+
+    EDU --> EDDB[("edumng DB<br/>강사·강좌·출결·수료")]
+    ENR --> ENDB[("enroll DB<br/>신청·입금·환불·CRM")]
+    AI --> AIDB[("ai DB<br/>추론·프롬프트·피드백")]
+
+    EDU --> CFG["Configuration Store<br/>시크릿·OAuth·프롬프트"]
+    ENR --> CFG
+    AI --> CFG
+
+    ENR --> BANK["거래내역 Gateway<br/>Anti-Corruption Layer"]
+    EDU --> ZOOM["Zoom API/Webhook<br/>Anti-Corruption Layer"]
+    EDU --> DISCORD["Discord API<br/>역할 부여·회수"]
+    EDU --> NOTI["Email/SMS/Alimtalk<br/>채널 어댑터"]
+    AI --> LLM["External LLM/STT API<br/>Circuit Breaker"]

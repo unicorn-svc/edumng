@@ -1,0 +1,71 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="enroll-svc" type="GradleRunConfiguration" factoryName="Gradle">
+    <ExternalSystemSettings>
+      <option name="env">
+        <map>
+          <!-- 서버 설정 -->
+          <entry key="ENROLL_SVC_PORT" value="8080" />
+          <entry key="SPRING_PROFILES_ACTIVE" value="dev" />
+
+          <!-- 데이터베이스 -->
+          <entry key="DB_HOST" value="localhost" />
+          <entry key="DB_PORT" value="5432" />
+          <entry key="DB_USER" value="edumng" />
+          <entry key="DB_PASSWORD" value="P@ssw0rd$" />
+
+          <!-- JPA -->
+          <entry key="DDL_AUTO" value="update" />
+          <entry key="SHOW_SQL" value="true" />
+
+          <!-- Redis -->
+          <entry key="REDIS_HOST" value="localhost" />
+          <entry key="REDIS_PORT" value="6379" />
+          <entry key="REDIS_DB_ENROLL" value="1" />
+
+          <!-- Kafka -->
+          <entry key="MSK_BOOTSTRAP_SERVERS" value="localhost:9094" />
+          <entry key="MQ_ENROLLMENT_TOPIC" value="enrollment-events" />
+          <entry key="MQ_PAYMENT_TOPIC" value="payment-events" />
+
+          <!-- JWT -->
+          <entry key="JWT_SECRET" value="change-me-in-production" />
+          <entry key="JWT_ACCESS_TOKEN_VALIDITY" value="1800" />
+          <entry key="JWT_REFRESH_TOKEN_VALIDITY" value="86400" />
+
+          <!-- CORS -->
+          <entry key="CORS_ALLOWED_ORIGINS" value="http://localhost:3000,http://localhost:3010" />
+
+          <!-- 로깅 -->
+          <entry key="LOG_LEVEL_ROOT" value="INFO" />
+          <entry key="LOG_LEVEL_APP" value="DEBUG" />
+          <entry key="LOG_LEVEL_WEB" value="INFO" />
+          <entry key="LOG_LEVEL_SQL" value="INFO" />
+          <entry key="LOG_LEVEL_SQL_TYPE" value="INFO" />
+          <entry key="LOG_FILE_PATH" value="logs/enroll-svc.log" />
+          <entry key="LOG_ROLLING_FILE_PATTERN" value="logs/enroll-svc.%d{yyyy-MM-dd}.%i.log" />
+          <entry key="LOG_MAX_FILE_SIZE" value="100MB" />
+          <entry key="LOG_MAX_HISTORY" value="30" />
+          <entry key="LOG_TOTAL_SIZE_CAP" value="1GB" />
+        </map>
+      </option>
+      <option name="executionName" />
+      <option name="externalProjectPath" value="$PROJECT_DIR$" />
+      <option name="externalSystemIdString" value="GRADLE" />
+      <option name="scriptParameters" value="" />
+      <option name="taskDescriptions">
+        <list />
+      </option>
+      <option name="taskNames">
+        <list>
+          <option value="enroll-svc:bootRun" />
+        </list>
+      </option>
+      <option name="vmOptions" />
+    </ExternalSystemSettings>
+    <ExternalSystemDebugServerProcess>true</ExternalSystemDebugServerProcess>
+    <ExternalSystemReattachDebugProcess>true</ExternalSystemReattachDebugProcess>
+    <DebugAllEnabled>false</DebugAllEnabled>
+    <RunAsTest>false</RunAsTest>
+    <method v="2" />
+  </configuration>
+</component>

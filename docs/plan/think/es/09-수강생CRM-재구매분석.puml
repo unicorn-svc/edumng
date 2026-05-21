@@ -1,0 +1,86 @@
+@startuml
+!theme mono
+title 09. 수강생 마스터 CRM·재구매 분석 (여정 6단계 / 감정 2 → 콜드 스타트 차단)
+
+actor "강사" as instructor
+actor "수강생" as student
+participant "CRM업무" as crm
+participant "수강생업무" as member
+participant "수료업무" as cert
+participant "증빙업무 (세무)" as tax
+participant "공지업무" as notify
+participant "강좌업무" as course
+participant "AI업무 (ai-svc)" as ai
+participant "(E)이메일/SMS" as msg
+
+' 13-3 반영: 우선 안내 클릭/재구매 전환 추적(PO 의견 5) / 매출 누계 임계 경고(DE 의견 4) / LLM 후기 분류+SNS 카드(AI 기회 4) / 풀사이클 KPI 집계(PO 의견 2)
+
+instructor -> crm : [커맨드] 수강생 CRM 진입
+activate crm
+
+crm -> member : [커맨드] 누적 수강생 조회\n[데이터] (강사 ID, 전체 기수)
+member --> crm : [데이터] (수강생 N명, 강좌별·기수별 이력)
+
+crm -> cert : [커맨드] 수료 이력 조회
+cert --> crm : [데이터] (수료 등급, 재구매 회수)
+
+crm -> crm : [정책/규칙] 코호트·LTV·재구매율 자동 산정
+crm -> crm : [이벤트] 세그먼테이션 갱신됨\n([데이터] VIP/재구매/신규/이탈 위험)
+
+crm --> instructor : [이벤트] CRM 대시보드 표시됨\n[데이터] (LTV, 재구매율 30%+, 세그먼트별 명단)
+
+== 후기 자동 수집 ==
+
+cert -> crm : [이벤트] 수료 완료 이벤트 수신됨
+crm -> notify : [커맨드] 후기 요청 발송 ([감정 보완] 응답률 향상 인센티브)
+notify -> msg : [커맨드] 후기 폼 링크 발송
+msg --> student : [이벤트] 후기 요청 수신됨
+
+student -> crm : [커맨드] 후기 제출\n[데이터] (별점, 텍스트, 공개 동의)
+crm -> crm : [정책/규칙] 광고성 활용 동의 분리 저장 (정보통신망법)
+crm -> crm : [이벤트] 후기 적재됨
+
+' 13-3 반영 — AI 기회 4: 후기 LLM 분류·하이라이트·SNS 카드 자동 생성
+crm ->> ai : [커맨드] 후기 LLM 분류·하이라이트 추출 요청
+ai -->> crm : [이벤트] 후기 분류·SNS 카드·다음기수 카피 후보 생성됨\n[데이터] (감성 점수, Topic, SNS 이미지 URL, 카피 3안)
+crm --> instructor : [이벤트] SNS 카드·카피 후보 추천됨 ([감정 보완] 주 3시간 → 30분)
+
+== 다음 기수 우선 안내 (콜드 스타트 차단) ==
+
+instructor -> course : [커맨드] 다음 기수 등록 (Flow 01 참조)
+course ->> crm : [이벤트] 신규 강좌 등록 이벤트 수신됨
+crm -> crm : [정책/규칙] 재구매 세그먼트 자동 추출 (VIP·재구매·관심 산업)
+crm -> notify : [커맨드] 다음 기수 우선 안내 발송\n[데이터] (세그먼트별 맞춤 메시지, Early Bird 추가 혜택, 추적 토큰 부여)
+notify -> msg : [커맨드] 거래성 메시지 발송\n[정책/규칙] 광고 수신 동의자 한정 + 야간 차단
+msg --> student : [이벤트] 우선 안내 수신됨
+
+' PO 의견 5: 우선 안내 클릭/재구매 전환 추적
+student -> crm : [이벤트] 우선 안내 클릭됨 (추적 토큰)
+crm -> crm : [이벤트] 우선 안내 클릭됨 적재
+alt 신청 전환
+    student -> course : [커맨드] 재구매 신청 (UF02 진입)
+    course ->> crm : [이벤트] 재구매 신청 전환됨 (유입 소스="재구매 안내")
+    crm -> crm : [정책/규칙] 세그먼트별 전환율 산정 (NRR 130% 검증)
+end
+
+' DE 의견 4: 매출 누계 임계 경고 + 증빙 발급 매출 합산
+crm -> tax : [커맨드] 매출 누계 조회 (강사 사업자 기준)
+tax --> crm : [데이터] (월·연 누계, 임계치 도달 여부)
+crm -> crm : [정책/규칙] 매출 임계 경고 (간이→일반 과세자 전환 임박 등)
+crm --> instructor : [이벤트] 매출 누계 경고 카드 노출됨 (해당 시)
+
+' PO 의견 2: 풀사이클 KPI 집계 (강좌당 운영시간 ≤ 1h 측정)
+crm -> crm : [이벤트] 풀사이클 KPI 집계됨\n[데이터] (강좌당 강사 액션 누적시간, 운영 사고 건수, NRR, 재구매율)
+
+crm --> instructor : [이벤트] 우선 안내 발송 결과 보고됨\n[데이터] (발송 N, 광고 동의자 한정 M, 클릭률, 전환율)
+deactivate crm
+
+note over instructor, msg
+  [감정 보완 — 감정 2점 단계 + 콜드 스타트 회귀 차단]
+  · 누적 수강생 100명+ 검색·세그먼트 자동 → 데이터 분산 좌절 해소
+  · 다음 기수 우선 안내로 1단계 시작 감정 +1 회복
+  · 광고 동의·야간 차단 정책 준수로 강사 컴플라이언스 부담 해소
+  · 후기 응답률 향상으로 SNS 가공 노동 감소
+end note
+
+@enduml

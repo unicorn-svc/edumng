@@ -1,0 +1,6 @@
+{
+  "enrollmentId": "test-enrollment-01",
+  "requesterType": "STUDENT",
+  "reasonCode": "CHANGE_OF_MIND",
+  "reasonText": "일정 변경으로 인한 수강 취소"
+}

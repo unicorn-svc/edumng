@@ -1,0 +1,538 @@
+openapi: 3.0.3
+info:
+  title: ai-svc API
+  version: 1.0.0
+  description: |
+    AI Pipeline 내부 서비스 API (Python/FastAPI).
+    입금 매칭 근거, 강좌 소개페이지 초안, 커리큘럼 파싱, AI 피드백, 사용량 조회 계약을 정의함.
+    백엔드 서비스(enroll-svc, edumng-svc) → ai-svc 호출용 내부 API (API Gateway 미경유).
+servers:
+  - url: http://localhost:8000
+    description: 로컬 개발 서버 (Python/FastAPI 기본 포트, 호스트만 명시)
+  - url: https://mock.swaggerhub.com/edumng/ai-svc/1.0.0
+    description: SwaggerHub Mock Server
+security:
+  - serviceToken: []
+tags:
+  - name: Inference
+    description: AI 추론 (입금 매칭 근거)
+  - name: Content
+    description: 콘텐츠 생성 (소개페이지 초안)
+  - name: Parser
+    description: 문서 파싱 (커리큘럼 엑셀)
+  - name: Feedback
+    description: 추론 결과 피드백 적재
+  - name: Usage
+    description: 강사별 AI 사용량 조회
+paths:
+  /api/v1/internal/infer/match:
+    post:
+      summary: 입금 매칭 근거 생성
+      operationId: generatePaymentMatchReason
+      x-user-story:
+        - UFR-AI-010
+      x-controller: MatchInferenceRouter
+      tags:
+        - Inference
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentMatchInferenceRequest'
+      responses:
+        '200':
+          description: 매칭 근거 반환
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentMatchInferenceResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Fallback'
+  /api/v1/internal/content/course-pages:
+    post:
+      summary: 강좌 소개페이지 초안 3안 생성
+      operationId: generateCoursePageDrafts
+      x-user-story:
+        - UFR-CRS-020
+        - UFR-AI-060
+      x-controller: CoursePageRouter
+      tags:
+        - Content
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoursePageDraftRequest'
+      responses:
+        '202':
+          description: 초안 생성 접수 또는 즉시 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoursePageDraftResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Fallback'
+  /api/v1/internal/parse/curriculum:
+    post:
+      summary: 커리큘럼 엑셀 구조화 JSON 변환
+      operationId: parseCurriculum
+      x-user-story:
+        - UFR-AI-080
+      x-controller: CurriculumParserRouter
+      tags:
+        - Parser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CurriculumParseRequest'
+      responses:
+        '200':
+          description: 커리큘럼 파싱 결과 반환
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurriculumParseResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/internal/feedback/inferences:
+    post:
+      summary: AI 추론 결과 피드백 적재
+      operationId: submitInferenceFeedback
+      x-user-story:
+        - UFR-AI-040
+        - UFR-AI-050
+      x-controller: InferenceFeedbackRouter
+      tags:
+        - Feedback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InferenceFeedbackRequest'
+      responses:
+        '201':
+          description: 피드백 저장 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InferenceFeedbackResponse'
+  /api/v1/internal/usage/{instructorId}:
+    get:
+      summary: 강사별 AI 사용량·비용 한도 조회
+      operationId: getAiUsage
+      x-user-story:
+        - UFR-AI-070
+      x-controller: AiUsageRouter
+      tags:
+        - Usage
+      parameters:
+        - name: instructorId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: inst_yet_001
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: '^[0-9]{4}-[0-9]{2}$'
+          example: 2026-06
+      responses:
+        '200':
+          description: AI 사용량 반환
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiUsageResponse'
+components:
+  securitySchemes:
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: service-jwt
+  responses:
+    RateLimited:
+      description: 사용량 또는 요청 속도 한도 초과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AiErrorResponse'
+    Fallback:
+      description: LLM 장애로 폴백 응답 사용 필요
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AiFallbackResponse'
+    ValidationError:
+      description: 입력 검증 실패
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AiErrorResponse'
+  schemas:
+    PaymentMatchInferenceRequest:
+      type: object
+      required:
+        - inferenceId
+        - instructorId
+        - transaction
+        - candidates
+      properties:
+        inferenceId:
+          type: string
+          example: inf_match_20260601_001
+        instructorId:
+          type: string
+          example: inst_yet_001
+        timeoutMs:
+          type: integer
+          example: 500
+        transaction:
+          $ref: '#/components/schemas/PaymentTransaction'
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/EnrollmentCandidate'
+    PaymentTransaction:
+      type: object
+      properties:
+        transactionId:
+          type: string
+          example: bank_tx_987654321
+        depositorName:
+          type: string
+          example: 김수강
+        amount:
+          type: integer
+          example: 79000
+        memo:
+          type: string
+          example: AI자동화기초
+        transactedAt:
+          type: string
+          format: date-time
+          example: '2026-06-01T11:58:00+09:00'
+    EnrollmentCandidate:
+      type: object
+      properties:
+        enrollmentId:
+          type: string
+          example: enr_20260601_001
+        studentName:
+          type: string
+          example: 김수강
+        depositorName:
+          type: string
+          example: 김수강
+        expectedAmount:
+          type: integer
+          example: 79000
+    PaymentMatchInferenceResponse:
+      type: object
+      required:
+        - inferenceId
+        - selectedEnrollmentId
+        - confidence
+        - reason
+        - metadata
+      properties:
+        inferenceId:
+          type: string
+          example: inf_match_20260601_001
+        selectedEnrollmentId:
+          type: string
+          nullable: true
+          example: enr_20260601_001
+        confidence:
+          type: number
+          format: float
+          example: 0.94
+        reason:
+          type: string
+          example: 신청자명, 입금자명, 금액이 모두 일치함
+        fallbackUsed:
+          type: boolean
+          example: false
+        metadata:
+          $ref: '#/components/schemas/AiMetadata'
+    CoursePageDraftRequest:
+      type: object
+      required:
+        - requestId
+        - instructorId
+        - course
+        - curriculum
+        - instructorProfile
+      properties:
+        requestId:
+          type: string
+          example: ai_copy_20260601_001
+        instructorId:
+          type: string
+          example: inst_yet_001
+        course:
+          $ref: '#/components/schemas/CourseContext'
+        curriculum:
+          type: array
+          items:
+            $ref: '#/components/schemas/CurriculumSession'
+        instructorProfile:
+          $ref: '#/components/schemas/InstructorProfileContext'
+    CourseContext:
+      type: object
+      properties:
+        title:
+          type: string
+          example: AI 업무자동화 기초
+        price:
+          type: integer
+          example: 79000
+        capacity:
+          type: integer
+          example: 30
+        scheduleSummary:
+          type: string
+          example: 2주간 총 4회, 매주 수·금 20시
+    CurriculumSession:
+      type: object
+      properties:
+        sessionNo:
+          type: integer
+          example: 1
+        topic:
+          type: string
+          example: 반복 업무 자동화 개요
+        learningGoal:
+          type: string
+          example: 개인 업무 흐름에서 자동화 후보를 찾음
+    InstructorProfileContext:
+      type: object
+      properties:
+        displayName:
+          type: string
+          example: 이해경 강사
+        careerSummary:
+          type: string
+          example: AI 업무자동화 교육 5년
+        proofPoints:
+          type: array
+          items:
+            type: string
+          example:
+            - 실무 템플릿 20종 제공
+            - 수강 만족도 4.8
+    CoursePageDraftResponse:
+      type: object
+      properties:
+        requestId:
+          type: string
+          example: ai_copy_20260601_001
+        status:
+          type: string
+          enum:
+            - QUEUED
+            - COMPLETED
+            - FALLBACK
+          example: COMPLETED
+        drafts:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoursePageDraft'
+        metadata:
+          $ref: '#/components/schemas/AiMetadata'
+    CoursePageDraft:
+      type: object
+      properties:
+        draftNo:
+          type: integer
+          example: 1
+        headline:
+          type: string
+          example: 2주 만에 내 업무를 자동화하는 AI 입문
+        body:
+          type: string
+          example: 반복 업무를 직접 줄여보는 실습형 Zoom 라이브 강의
+        targetAudience:
+          type: string
+          example: 매일 반복 문서와 보고서 작업이 많은 실무자
+    CurriculumParseRequest:
+      type: object
+      required:
+        - fileId
+        - instructorId
+      properties:
+        fileId:
+          type: string
+          example: file_curriculum_001
+        instructorId:
+          type: string
+          example: inst_yet_001
+        expectedTemplate:
+          type: string
+          example: KTDS_STANDARD
+    CurriculumParseResponse:
+      type: object
+      properties:
+        fileId:
+          type: string
+          example: file_curriculum_001
+        parseStatus:
+          type: string
+          enum:
+            - COMPLETED
+            - NEEDS_MANUAL_INPUT
+          example: COMPLETED
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CurriculumSession'
+        warnings:
+          type: array
+          items:
+            type: string
+          example:
+            - 4행 학습목표가 비어 있어 제목 기반으로 보정함
+        metadata:
+          $ref: '#/components/schemas/AiMetadata'
+    InferenceFeedbackRequest:
+      type: object
+      required:
+        - inferenceId
+        - feature
+        - rating
+      properties:
+        inferenceId:
+          type: string
+          example: inf_match_20260601_001
+        feature:
+          type: string
+          enum:
+            - PAYMENT_MATCH_REASON
+            - COURSE_PAGE_COPY
+            - CURRICULUM_PARSE
+          example: PAYMENT_MATCH_REASON
+        rating:
+          type: string
+          enum:
+            - HELPFUL
+            - NOT_HELPFUL
+            - WRONG
+          example: HELPFUL
+        correctedText:
+          type: string
+          example: 입금자명이 일부 다르지만 금액과 신청 시간 기준으로 일치 가능성이 높음
+        submittedBy:
+          type: string
+          example: inst_yet_001
+    InferenceFeedbackResponse:
+      type: object
+      properties:
+        feedbackId:
+          type: string
+          example: fb_20260601_001
+        stored:
+          type: boolean
+          example: true
+        promptVersionPinned:
+          type: string
+          example: match-reason-v3
+    AiUsageResponse:
+      type: object
+      properties:
+        instructorId:
+          type: string
+          example: inst_yet_001
+        month:
+          type: string
+          example: 2026-06
+        requestCount:
+          type: integer
+          example: 142
+        tokenUsage:
+          $ref: '#/components/schemas/TokenUsage'
+        estimatedCostKrw:
+          type: integer
+          example: 18500
+        limitExceeded:
+          type: boolean
+          example: false
+    AiMetadata:
+      type: object
+      required:
+        - source
+        - model_used
+        - latency_ms
+        - token_usage
+      properties:
+        source:
+          type: string
+          enum:
+            - llm
+            - cache
+            - rule
+            - parser
+          example: llm
+        model_used:
+          type: string
+          example: gpt-5-mini
+        latency_ms:
+          type: integer
+          example: 438
+        token_usage:
+          $ref: '#/components/schemas/TokenUsage'
+        prompt_version:
+          type: string
+          example: match-reason-v3
+    TokenUsage:
+      type: object
+      properties:
+        input_tokens:
+          type: integer
+          example: 821
+        output_tokens:
+          type: integer
+          example: 142
+    AiFallbackResponse:
+      type: object
+      properties:
+        fallbackUsed:
+          type: boolean
+          example: true
+        fallbackType:
+          type: string
+          enum:
+            - CACHE
+            - RULE
+            - TEMPLATE
+          example: RULE
+        message:
+          type: string
+          example: LLM 지연으로 룰 기반 결과를 사용함
+        metadata:
+          $ref: '#/components/schemas/AiMetadata'
+    AiErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          example: AI_RATE_LIMITED
+        message:
+          type: string
+          example: 강사별 AI 사용량 한도를 초과함
+        correlation_id:
+          type: string
+          example: corr_01HYZ6Z5

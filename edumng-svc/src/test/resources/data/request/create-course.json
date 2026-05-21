@@ -1,0 +1,25 @@
+{
+  "instructorId": "test-instructor-01",
+  "title": "Python 데이터 분석 입문",
+  "capacity": 25,
+  "price": 99000,
+  "selectedProfileId": "prof-01",
+  "completionPolicy": {
+    "minAttendanceRate": 0.75,
+    "totalSessions": 4
+  },
+  "sessions": [
+    {
+      "sessionNo": 1,
+      "startsAt": "2026-06-01T19:00:00+09:00",
+      "endsAt": "2026-06-01T21:00:00+09:00",
+      "topic": "Python 기초 문법"
+    },
+    {
+      "sessionNo": 2,
+      "startsAt": "2026-06-08T19:00:00+09:00",
+      "endsAt": "2026-06-08T21:00:00+09:00",
+      "topic": "Pandas 데이터 처리"
+    }
+  ]
+}

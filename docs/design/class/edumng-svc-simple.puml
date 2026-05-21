@@ -1,0 +1,114 @@
+@startuml
+!theme mono
+
+title edumng-svc - 요약 클래스 다이어그램
+
+package "com.unicorn.edumng.edumngsvc" {
+    package "controller" {
+        class InstructorOnboardingController
+        class CourseController
+        class LiveMeetingController
+        class ZoomAttendanceWebhookController
+        class CompletionController
+        class SubscriptionController
+        class SubscriptionPaymentController
+        class NotificationController
+        class CockpitController
+        class CockpitEventController
+        class SagaController
+    }
+
+    package "service" {
+        interface OnboardingService
+        interface CourseService
+        interface LiveMeetingService
+        interface AttendanceService
+        interface CompletionService
+        interface SubscriptionService
+        interface NotificationService
+        interface CockpitService
+        interface SagaService
+        class CacheService
+    }
+
+    package "domain" {
+        class Instructor
+        class TermsProfile
+        class Course
+        class CourseSession
+        class LiveMeeting
+        class AttendanceRecord
+        class CompletionResult
+        class Subscription
+        class NotificationRequestDomain
+        class CockpitCard
+        class SagaInstance
+    }
+
+    package "client" {
+        class AiSvcClient
+        class EnrollSvcClient
+        class ZoomClient
+        class DiscordClient
+        class PgClient
+        class NotificationChannelClient
+        class EventPublisher
+    }
+}
+
+note right of InstructorOnboardingController
+saveInstructorOnboarding: POST /onboarding/instructors 강사 온보딩 정보 저장
+end note
+
+note right of CourseController
+createCourse: POST /courses 강좌·회차·커리큘럼 통합 등록
+end note
+
+note right of LiveMeetingController
+createZoomMeetings: POST /courses/{courseId}/zoom-meetings 회차별 Zoom 미팅 생성
+end note
+
+note right of ZoomAttendanceWebhookController
+receiveZoomAttendanceWebhook: POST /webhooks/zoom/attendance Zoom 출결 웹훅 수신
+end note
+
+note right of CompletionController
+calculateCompletion: POST /courses/{courseId}/completion-calculations 수료 기준 계산과 수료증 발급 요청
+end note
+
+note right of SubscriptionController
+checkSubscriptionUsage: POST /subscriptions/usage-check 구독 플랜 한도 검증
+end note
+
+note right of SubscriptionPaymentController
+createSubscriptionPayment: POST /subscriptions/payments 유료 플랜 결제 생성
+end note
+
+note right of NotificationController
+requestNotification: POST /notifications 다채널 알림 발송 요청
+end note
+
+note right of CockpitController
+getCockpitSummary: GET /cockpit/summary 강사 콕핏 1뷰 요약 조회
+end note
+
+note right of CockpitEventController
+streamCockpitEvents: GET /cockpit/events 콕핏 카드 단위 SSE 갱신 스트림
+end note
+
+note right of SagaController
+getSagaStatus: GET /sagas/{sagaId} Saga 상태 조회
+retrySaga: POST /sagas/{sagaId}/retry 실패한 Saga 보상 단계 재시도
+end note
+
+InstructorOnboardingController --> OnboardingService
+CourseController --> CourseService
+LiveMeetingController --> LiveMeetingService
+CompletionController --> CompletionService
+CockpitController --> CockpitService
+SagaController --> SagaService
+CourseService --> AiSvcClient
+CockpitService --> EnrollSvcClient
+SagaService --> EnrollSvcClient
+
+@enduml

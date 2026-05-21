@@ -1,0 +1,54 @@
+@startuml
+!theme mono
+
+title 수강 신청·입금 매칭·1클릭 확정
+
+actor "수강생" as stu
+actor "강사" as inst
+participant "Web/Mobile Frontend" as fe
+participant "API Gateway" as gw
+participant "enroll-svc" as enr
+participant "ai-svc" as ai
+participant "edumng-svc" as edu
+queue "Event Backbone(E)" as event
+database "Redis Cache(E)" as cache
+participant "거래내역 Gateway(E)" as bank
+participant "LLM API(E)" as llm
+
+stu -> fe : 공개 소개페이지에서 신청 제출
+fe -> gw : 수강 신청 요청
+gw -> enr : 신청 접수·좌석 점유 요청
+enr -> cache : 정원 락·대기열 상태 확인
+enr ->> event : EnrollmentSubmitted 이벤트 발행
+event -->> edu : 입금 안내 발송 이벤트 전달
+edu -->> event : NotificationRequested 이벤트 발행
+enr --> gw : 신청 완료·입금 안내 응답
+gw --> fe : 신청 완료 화면 표시
+fe --> stu : 입금 계좌·입금자명 안내
+
+bank -> enr : 거래내역 웹훅 전송
+enr -> enr : 서명검증·Inbox·멱등성 검사
+enr -> ai : 입금 매칭 근거 요청(500ms)
+alt AI 500ms 이내 응답
+    ai ->> llm : LLM 근거 생성
+    llm -->> ai : 근거 반환
+    ai --> enr : LLM 근거 반환
+else AI 지연·장애
+    ai --> enr : 타임아웃 또는 오류
+    enr -> enr : 룰 기반 근거 사용
+end
+enr -> cache : 입금 매칭 큐 카드 갱신
+enr ->> event : PaymentMatched 이벤트 발행
+event -->> edu : 콕핏 카드 SSE 갱신 요청
+edu -->> fe : SSE로 입금 매칭 카드 표시
+
+inst -> fe : 매칭 카드 1클릭 확정
+fe -> gw : 입금 확정 요청
+gw -> enr : 입금 확정 처리
+enr ->> event : PaymentConfirmed 이벤트 발행
+event -->> edu : 확정 후속 Saga 시작
+edu ->> event : ZoomInviteRequested·ReceiptRequested 이벤트 발행
+edu -->> fe : SSE로 확정 상태 갱신
+fe --> inst : 확정 완료 표시
+
+@enduml

@@ -1,0 +1,50 @@
+@startuml
+!theme mono
+
+title edumng-svc - Saga 보상
+
+participant "SagaEventConsumer" as consumer
+participant "SagaService" as saga
+participant "SagaDefinitionRegistry" as registry
+participant "EnrollClient(E)" as enr
+participant "ZoomClient(E)" as zoom
+participant "DiscordClient(E)" as discord
+participant "NotificationService" as ntf
+participant "OutboxPublisher" as outbox
+database "edumng DB" as db
+database "Redis Cache(E)" as cache
+queue "Event Backbone(E)" as event
+
+-> consumer : RefundRequested 이벤트 수신
+activate consumer
+consumer -> saga : 환불 Saga 시작
+activate saga
+saga -> registry : Saga 정의 조회
+registry --> saga : 단계 목록 반환
+saga -> db : Saga 인스턴스와 체크포인트 저장
+db --> saga : 저장 결과
+saga -> enr : 신청 취소·정원 복원 요청
+enr --> saga : 단계 완료
+saga -> zoom : Zoom 초대 회수
+zoom --> saga : 단계 완료
+saga -> discord : 디스코드 역할 회수
+discord --> saga : 단계 완료
+saga -> ntf : 환불 안내 발송 요청
+ntf --> saga : 발송 접수
+saga -> db : Saga 완료 상태 저장
+saga -> cache : 환불 진행 카드 캐시 갱신
+saga -> outbox : RefundSagaCompleted 이벤트 적재
+outbox ->> event : 이벤트 발행 예약
+saga --> consumer : 처리 완료
+deactivate saga
+consumer --> : 이벤트 ACK
+deactivate consumer
+
+alt 단계 실패
+    saga -> db : 실패 체크포인트 저장
+    saga -> cache : 운영 사고 카운터 갱신
+    saga -> outbox : SagaFailed 이벤트 적재
+    outbox ->> event : DLQ 또는 재시도 이벤트 발행
+end
+
+@enduml

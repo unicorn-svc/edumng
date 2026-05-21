@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수강생 상세 · edumng</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+</head>
+<body>
+<main id="app">
+  <section class="page-section">
+    <button class="btn-text" onclick="back()">← 뒤로</button>
+    <h1 class="page-title">👤 김OO</h1>
+    <p class="page-subtitle">kim@example.com · 010-1234-1234</p>
+
+    <h2 class="section-title">수강 이력</h2>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>AI 자동화 기초 5기</strong>
+        ${'<span class="badge badge-info">🔵 진행중</span>'}
+      </div>
+      <div class="meta" style="margin-top:6px;">79,000원 · 입금 2026-05-10</div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>AI 자동화 기초 4기</strong>
+        ${'<span class="badge badge-success">🟢 수료</span>'}
+      </div>
+      <div class="meta" style="margin-top:6px;">출석 4/4 · 과제 95점 · 후기 ✓</div>
+    </div>
+
+    <h2 class="section-title">현재 강좌 출결</h2>
+    <div class="attendance-grid" id="att-grid"></div>
+    <div class="card card-warm" style="margin-top:8px;font-size:14px;">
+      <strong>출석률 75%</strong> (수료 기준 80%)<br>
+      <span style="color:var(--color-warning);">⚠ 마지막 회차 출석 시 수료 가능</span>
+    </div>
+
+    <h2 class="section-title">결제·환불</h2>
+    <div class="card">
+      <div>입금 79,000원 · 2026-05-10</div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button class="btn btn-secondary btn-sm" onclick="toast('영수증 재발급 큐 등록됨')">영수증 재발급</button>
+        <button class="btn btn-danger btn-sm" onclick="confirmRefund()">환불 처리</button>
+      </div>
+    </div>
+
+    <h2 class="section-title">디스코드</h2>
+    <div class="card">Discord ID: kimAA#1234 <span class="badge badge-success">✓ 권한 부여</span></div>
+
+    <h2 class="section-title">알림 이력</h2>
+    <ul aria-label="알림 발송 이력">
+      <li class="list-row"><div class="row-body"><div class="row-title">입금 확정 안내 (이메일)</div><div class="meta">05-10 14:32 · 도달</div></div></li>
+      <li class="list-row"><div class="row-body"><div class="row-title">D-1 리마인더 (알림톡)</div><div class="meta">05-15 18:00 · 도달</div></div></li>
+      <li class="list-row"><div class="row-body"><div class="row-title">결석 안내·녹화본 (이메일)</div><div class="meta">05-18 22:00 · 도달</div></div></li>
+    </ul>
+  </section>
+</main>
+<script src="common.js"></script>
+<script>
+function onReady() {
+  mountShell({ activeTab: "students" });
+  const grid = document.getElementById("att-grid");
+  const att = [1, 1, 2, null]; // 출석, 출석, 지각, 예정
+  grid.innerHTML = att.map((s, i) => renderAttendanceCell(s, i + 1)).join("");
+}
+function confirmRefund() {
+  if (confirm("환불을 진행하시겠어요?\n결제 취소 · 디스코드 권한 회수 · 알림 발송이 자동으로 수행됩니다. 되돌릴 수 없습니다.")) {
+    toast("환불 Saga 시작 · 처리 결과는 알림으로 전달됨");
+  }
+}
+</script>
+</body>
+</html>

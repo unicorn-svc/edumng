@@ -1,0 +1,83 @@
+@startuml
+!theme mono
+title 11. 강사 구독결제·플랜 한도 (SaaS 수익 모델 / Pro 49K)
+
+actor "강사" as instructor
+participant "구독결제업무" as sub
+participant "강좌업무" as course
+participant "콕핏업무" as cockpit
+participant "공지업무" as notify
+participant "(E)PG (Stripe/토스페이먼츠)" as pg
+participant "(E)이메일/SMS" as msg
+participant "(E)스케줄러 (Managed)" as scheduler
+
+' 화살표 컨벤션: 동기 -> / 비동기 ->> / 응답 -->
+
+== 플랜 선택·결제 ==
+
+instructor -> sub : [커맨드] 플랜 선택 (Free/Pro/Business)\n[데이터] (강사 ID, 플랜 코드, 결제 수단)
+activate sub
+
+sub -> sub : [정책/규칙] 플랜별 한도 정의\n(Free: 강좌 1개·수강생 20명 / Pro: 무제한 강좌·수강생 100명 / Business: 무제한)
+
+sub -> pg : [커맨드] 구독 결제 등록 (월 49,000원 / Pro 기준)
+pg --> sub : [이벤트] 구독 활성화됨\n[데이터] (구독 ID, 다음 결제일)
+
+sub -> sub : [이벤트] 플랜 변경됨
+sub -> sub : [정책/규칙] 한도 캐시 갱신 (course-svc/enroll-svc 공유)
+
+sub --> instructor : [이벤트] 결제 완료 카드 표시됨\n[데이터] (영수증, 다음 결제일)
+
+== 한도 검증 (강좌 등록/수강생 신청 시 동기 호출) ==
+
+course -> sub : [커맨드] 한도 검증 요청\n[데이터] (강사 ID, 액션: 강좌 등록/수강생 추가)
+sub --> course : [데이터] (허용 여부, 현재 사용량 N/한도 M)
+
+alt 한도 초과
+    course --> instructor : [이벤트] 한도 초과 안내됨\n[데이터] (업그레이드 CTA, 잔여 옵션)
+    instructor -> sub : [커맨드] 플랜 업그레이드 요청
+    sub -> pg : [커맨드] 차액 정산 (Prorated Billing)
+    pg --> sub : [이벤트] 차액 결제 완료됨
+    sub -> sub : [이벤트] 플랜 업그레이드됨
+end
+
+== 정기 결제 갱신 (자동) ==
+
+scheduler ->> sub : [이벤트] 결제일 도래 발화됨
+sub -> pg : [커맨드] 정기 결제 청구
+pg --> sub : [이벤트] 정기 결제 결과 수신됨
+
+alt 결제 성공
+    sub -> sub : [이벤트] 구독 갱신됨
+    sub -> notify : [커맨드] 영수증 발송
+    notify -> msg : [커맨드] 거래성 메일 발송
+    msg --> instructor : [이벤트] 영수증 수신됨
+else 결제 실패
+    sub -> sub : [정책/규칙] 3-tier 재시도 (1일·3일·7일)
+    sub -> notify : [커맨드] 결제 실패 안내 발송
+    notify --> instructor : [이벤트] 카드 갱신 요청 수신됨\n([감정 보완] 그레이스 7일 + 강좌 데이터 보존)
+    alt 7일 초과 미해결
+        sub -> sub : [이벤트] 플랜 다운그레이드됨 (Free)
+        sub -> cockpit : [이벤트] 한도 강제 적용 알림됨
+    end
+end
+
+== 해지 ==
+
+instructor -> sub : [커맨드] 구독 해지 요청
+sub -> sub : [정책/규칙] 다음 결제일까지 유지 + 해지 확인 메일 발송
+sub -> pg : [커맨드] 구독 종료 예약
+pg --> sub : [이벤트] 해지 예약됨
+sub --> instructor : [이벤트] 해지 예약 완료됨\n[데이터] (서비스 유지 기간, 데이터 보존 정책)
+
+deactivate sub
+
+note over instructor, scheduler
+  [수익화 핵심 — 1인 강사 SaaS Pro 49K]
+  · 강좌 등록·수강생 신청 시 동기 한도 검증 (race 차단)
+  · 결제 실패 시 7일 그레이스 → 강사 신뢰 보호
+  · 한도 초과 시 즉시 업그레이드 CTA → 매출 전환 극대화
+  · Business 플랜 비중 10% 도달 시 subscription-svc Phase 2 분리 트리거
+end note
+
+@enduml

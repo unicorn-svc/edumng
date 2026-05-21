@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>통계 · edumng</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+</head>
+<body>
+<main id="app">
+  <section class="page-section">
+    <h1 class="page-title">통계</h1>
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <select class="select" style="flex:1;height:36px;font-size:13px;"><option>최근 30일</option><option>최근 90일</option><option>전체</option></select>
+      <select class="select" style="flex:1;height:36px;font-size:13px;"><option>전체 강좌</option><option>AI 자동화 기초</option></select>
+    </div>
+
+    <h2 class="section-title">핵심 지표 (8개월 누적)</h2>
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="label">누적 매출</div>
+        <div class="value"><span data-counter="6320000">0</span>원</div>
+        <div class="trend">↑ 23% MoM</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">누적 수강생</div>
+        <div class="value" data-counter="87">0</div>
+        <div class="trend">↑ 12명 MoM</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">재구매율</div>
+        <div class="value"><span data-counter="28">0</span>%</div>
+        <div class="trend">24명 / 87</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">추천 성과</div>
+        <div class="value"><span data-counter="5">0</span>명</div>
+        <div class="trend">보상 100,000원</div>
+      </div>
+    </div>
+
+    <h2 class="section-title">기수별 LTV (코호트)</h2>
+    <div class="card" id="cohort"></div>
+
+    <h2 class="section-title">채널별 전환</h2>
+    <div class="card" id="channels"></div>
+
+    <h2 class="section-title">운영 사고 (이번 분기)</h2>
+    <div class="card" id="incidents"></div>
+  </section>
+</main>
+<script src="common.js"></script>
+<script>
+function onReady() {
+  mountShell({ activeTab: "stats" });
+  document.querySelectorAll("[data-counter]").forEach(el => {
+    animateNumber(el, parseInt(el.dataset.counter, 10));
+  });
+  const max = Math.max(...SAMPLE.cohort.map(c => c.ltv));
+  document.getElementById("cohort").innerHTML = SAMPLE.cohort.map(c => `
+    <div class="cohort-bar">
+      <span class="label">${c.gen}</span>
+      <div class="bar-bg"><div class="bar-fill" style="width:${(c.ltv / max * 100).toFixed(0)}%"></div></div>
+      <span class="amt">${(c.ltv/1000).toFixed(0)}K원${c.repurchase ? ` (재구매 ${c.repurchase})` : ""}${c.inProgress ? " (진행)" : ""}</span>
+    </div>
+  `).join("");
+  document.getElementById("channels").innerHTML = SAMPLE.channels.map(ch => `
+    <div class="cohort-bar">
+      <span class="label">${ch.name}</span>
+      <div class="bar-bg"><div class="bar-fill" style="width:${ch.rate}%"></div></div>
+      <span class="amt">${ch.rate}%</span>
+    </div>
+  `).join("");
+  document.getElementById("incidents").innerHTML = SAMPLE.incidents.map(i => `
+    <div style="display:flex;justify-content:space-between;padding:6px 0;">
+      <span>${i.level === "success" ? "✓" : "⚠"} ${i.label}</span>
+      <span class="badge badge-${i.level}">${i.count}건</span>
+    </div>
+  `).join("");
+}
+</script>
+</body>
+</html>

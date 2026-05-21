@@ -1,0 +1,76 @@
+@startuml
+!theme mono
+
+title ai-svc - ERD
+
+class "prompt_template" as prompt_template <<table>> {
+    * prompt_id : varchar(40) <<PK>>
+    --
+    feature : varchar(40)
+    version : varchar(40)
+    template_text : text
+    model_name : varchar(80)
+    active : boolean
+    regression_passed : boolean
+    created_at : timestamptz
+    updated_at : timestamptz
+}
+
+class "ai_inference_result" as ai_inference_result <<table>> {
+    * inference_id : varchar(80) <<PK>>
+    --
+    instructor_id : varchar(40)
+    feature : varchar(40)
+    request_hash : varchar(128)
+    request_json : jsonb
+    response_json : jsonb
+    source : varchar(20)
+    model_used : varchar(80)
+    latency_ms : integer
+    input_tokens : integer
+    output_tokens : integer
+    prompt_version : varchar(40)
+    fallback_used : boolean
+    created_at : timestamptz
+}
+
+class "inference_feedback" as inference_feedback <<table>> {
+    * feedback_id : varchar(40) <<PK>>
+    --
+    inference_id : varchar(80) <<FK>>
+    feature : varchar(40)
+    rating : varchar(20)
+    corrected_text : text
+    submitted_by : varchar(40)
+    created_at : timestamptz
+}
+
+class "ai_usage_record" as ai_usage_record <<table>> {
+    * usage_id : varchar(40) <<PK>>
+    --
+    instructor_id : varchar(40)
+    feature : varchar(40)
+    usage_month : varchar(7)
+    request_count : integer
+    input_tokens : integer
+    output_tokens : integer
+    estimated_cost_krw : integer
+    created_at : timestamptz
+    updated_at : timestamptz
+}
+
+ai_inference_result ||--o{ inference_feedback : "receives feedback"
+prompt_template ..> ai_inference_result : "prompt_version"
+ai_inference_result ..> ai_usage_record : "records usage"
+
+note right of prompt_template
+feature + version unique
+active=true는 기능별 1개만 허용
+end note
+
+note bottom of ai_inference_result
+AI 응답 메타데이터 포함:
+source, model_used, latency_ms, token_usage
+end note
+
+@enduml

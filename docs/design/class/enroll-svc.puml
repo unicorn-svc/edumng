@@ -1,0 +1,392 @@
+@startuml
+!theme mono
+
+title enroll-svc - Clean Architecture 클래스 다이어그램
+
+package "com.unicorn.edumng.enrollsvc" {
+    package "biz.usecase.in" {
+        interface SubmitEnrollmentUseCase {
+            + submit(request: SubmitEnrollmentRequest): SubmitEnrollmentResponse
+        }
+
+        interface GetEnrollmentSummaryUseCase {
+            + getSummary(courseId: String): EnrollmentSummaryResponse
+        }
+
+        interface ReceiveTransactionWebhookUseCase {
+            + receive(request: TransactionWebhookRequest): WebhookAcceptedResponse
+        }
+
+        interface ListPaymentMatchesUseCase {
+            + list(courseId: String, status: String): PaymentMatchListResponse
+        }
+
+        interface ConfirmPaymentMatchUseCase {
+            + confirm(matchId: String, request: ConfirmPaymentRequest): ConfirmPaymentResponse
+        }
+
+        interface RequestRefundUseCase {
+            + requestRefund(request: RefundRequest): RefundResponse
+        }
+
+        interface CancelEnrollmentForCompensationUseCase {
+            + cancel(enrollmentId: String, request: CompensateEnrollmentRequest): CompensateEnrollmentResponse
+        }
+
+        interface GetStudentProfileUseCase {
+            + getProfile(studentId: String): StudentProfileResponse
+        }
+    }
+
+    package "biz.usecase.out" {
+        interface EnrollmentReader {
+            + findEnrollment(enrollmentId: String): Enrollment
+            + countByCourse(courseId: String): EnrollmentSummary
+        }
+
+        interface EnrollmentWriter {
+            + save(enrollment: Enrollment): Enrollment
+            + updateStatus(enrollmentId: String, status: String): void
+        }
+
+        interface PaymentMatchReader {
+            + findMatch(matchId: String): PaymentMatch
+            + findByCourse(courseId: String, status: String): List
+        }
+
+        interface PaymentMatchWriter {
+            + save(match: PaymentMatch): PaymentMatch
+            + confirm(matchId: String, instructorId: String): PaymentMatch
+        }
+
+        interface TransactionInboxWriter {
+            + saveInbox(transaction: TransactionInbox): TransactionInbox
+            + exists(providerTransactionId: String): Boolean
+        }
+
+        interface RefundWriter {
+            + save(refund: Refund): Refund
+        }
+
+        interface StudentProfileReader {
+            + findProfile(studentId: String): StudentProfile
+        }
+
+        interface AiReasonGateway {
+            + generateMatchReason(match: PaymentMatch): MatchReason
+        }
+
+        interface EventPublisherGateway {
+            + publish(eventType: String, payload: Object): void
+        }
+    }
+
+    package "biz.service" {
+        class EnrollmentApplicationService {
+            - enrollmentReader: EnrollmentReader
+            - enrollmentWriter: EnrollmentWriter
+            - eventPublisherGateway: EventPublisherGateway
+            - seatLockPolicy: SeatLockPolicy
+            + submit(request: SubmitEnrollmentRequest): SubmitEnrollmentResponse
+            + getSummary(courseId: String): EnrollmentSummaryResponse
+            + cancel(enrollmentId: String, request: CompensateEnrollmentRequest): CompensateEnrollmentResponse
+            - validateAgreements(request: SubmitEnrollmentRequest): void
+            - occupySeat(courseId: String): String
+        }
+
+        class PaymentApplicationService {
+            - paymentMatchReader: PaymentMatchReader
+            - paymentMatchWriter: PaymentMatchWriter
+            - transactionInboxWriter: TransactionInboxWriter
+            - aiReasonGateway: AiReasonGateway
+            - eventPublisherGateway: EventPublisherGateway
+            - paymentMatchPolicy: PaymentMatchPolicy
+            + receive(request: TransactionWebhookRequest): WebhookAcceptedResponse
+            + list(courseId: String, status: String): PaymentMatchListResponse
+            + confirm(matchId: String, request: ConfirmPaymentRequest): ConfirmPaymentResponse
+            - createMatchCandidate(inbox: TransactionInbox): PaymentMatch
+            - applyRuleFallback(match: PaymentMatch): MatchReason
+        }
+
+        class RefundApplicationService {
+            - enrollmentReader: EnrollmentReader
+            - refundWriter: RefundWriter
+            - eventPublisherGateway: EventPublisherGateway
+            - refundPolicy: RefundPolicy
+            + requestRefund(request: RefundRequest): RefundResponse
+            - calculateRefund(enrollment: Enrollment, reasonCode: String): Refund
+        }
+
+        class StudentApplicationService {
+            - studentProfileReader: StudentProfileReader
+            + getProfile(studentId: String): StudentProfileResponse
+        }
+    }
+
+    package "biz.domain" {
+        class Enrollment {
+            - enrollmentId: String
+            - courseId: String
+            - studentId: String
+            - studentName: String
+            - studentEmail: String
+            - depositorName: String
+            - amount: Integer
+            - status: EnrollmentStatus
+            - reservedAt: LocalDateTime
+            + reserve(): void
+            + waitlist(): void
+            + confirmPayment(): void
+            + cancel(): void
+            + canRefund(now: LocalDateTime): Boolean
+        }
+
+        class PaymentMatch {
+            - matchId: String
+            - enrollmentId: String
+            - transactionId: String
+            - depositorName: String
+            - amount: Integer
+            - confidence: BigDecimal
+            - reason: String
+            - status: PaymentMatchStatus
+            + attachReason(reason: MatchReason): void
+            + confirm(instructorId: String): void
+            + markConflict(): void
+        }
+
+        class TransactionInbox {
+            - inboxId: String
+            - providerTransactionId: String
+            - bankCode: String
+            - depositorName: String
+            - amount: Integer
+            - transactedAt: LocalDateTime
+            - processed: Boolean
+            + verifySignature(signature: String): Boolean
+            + markProcessed(): void
+        }
+
+        class Refund {
+            - refundId: String
+            - enrollmentId: String
+            - requesterType: String
+            - reasonCode: String
+            - refundableAmount: Integer
+            - status: RefundStatus
+            + accept(): void
+            + reject(reason: String): void
+        }
+
+        class StudentProfile {
+            - studentId: String
+            - name: String
+            - email: String
+            - totalEnrollments: Integer
+            - completedCourses: Integer
+            - segments: List
+            + addSegment(segment: String): void
+            + isRepeatCandidate(): Boolean
+        }
+
+        class EnrollmentSummary {
+            - courseId: String
+            - reservedCount: Integer
+            - confirmedCount: Integer
+            - waitlistCount: Integer
+            - unmatchedPaymentCount: Integer
+            + hasPaymentAction(): Boolean
+        }
+
+        class MatchReason {
+            - source: String
+            - confidence: BigDecimal
+            - text: String
+            + isReliable(): Boolean
+        }
+
+        class SeatLockPolicy {
+            + decide(capacity: Integer, confirmed: Integer, reserved: Integer): String
+        }
+
+        class PaymentMatchPolicy {
+            + calculate(transaction: TransactionInbox, candidates: List): PaymentMatch
+            + detectConflict(matches: List): Boolean
+        }
+
+        class RefundPolicy {
+            + calculate(enrollment: Enrollment, reasonCode: String): Integer
+            + isRefundable(enrollment: Enrollment): Boolean
+        }
+
+        enum EnrollmentStatus {
+            RESERVED
+            WAITLISTED
+            CONFIRMED
+            CANCELED
+        }
+
+        enum PaymentMatchStatus {
+            MATCHED
+            CONFLICT
+            CONFIRMED
+        }
+
+        enum RefundStatus {
+            ACCEPTED
+            REJECTED
+            COMPLETED
+        }
+    }
+
+    package "biz.dto.request" {
+        class SubmitEnrollmentRequest
+        class TransactionWebhookRequest
+        class ConfirmPaymentRequest
+        class RefundRequest
+        class CompensateEnrollmentRequest
+    }
+
+    package "biz.dto.response" {
+        class SubmitEnrollmentResponse
+        class EnrollmentSummaryResponse
+        class WebhookAcceptedResponse
+        class PaymentMatchListResponse
+        class ConfirmPaymentResponse
+        class RefundResponse
+        class CompensateEnrollmentResponse
+        class StudentProfileResponse
+    }
+
+    package "infra.controller" {
+        class EnrollmentController {
+            - submitEnrollmentUseCase: SubmitEnrollmentUseCase
+            - getEnrollmentSummaryUseCase: GetEnrollmentSummaryUseCase
+            - cancelEnrollmentForCompensationUseCase: CancelEnrollmentForCompensationUseCase
+            - getStudentProfileUseCase: GetStudentProfileUseCase
+            + submitEnrollment(request: SubmitEnrollmentRequest): ResponseEntity
+            + getEnrollmentSummary(courseId: String): ResponseEntity
+            + cancelEnrollmentForCompensation(enrollmentId: String, request: CompensateEnrollmentRequest): ResponseEntity
+            + getStudentProfile(studentId: String): ResponseEntity
+        }
+
+        class PaymentController {
+            - listPaymentMatchesUseCase: ListPaymentMatchesUseCase
+            - confirmPaymentMatchUseCase: ConfirmPaymentMatchUseCase
+            + listPaymentMatches(courseId: String, status: String): ResponseEntity
+            + confirmPaymentMatch(matchId: String, request: ConfirmPaymentRequest): ResponseEntity
+        }
+
+        class RefundController {
+            - requestRefundUseCase: RequestRefundUseCase
+            + requestRefund(request: RefundRequest): ResponseEntity
+        }
+
+        class TransactionWebhookController {
+            - receiveTransactionWebhookUseCase: ReceiveTransactionWebhookUseCase
+            + receiveTransactionWebhook(signature: String, request: TransactionWebhookRequest): ResponseEntity
+        }
+    }
+
+    package "infra.gateway" {
+        class EnrollmentGateway {
+            - enrollmentJpaRepository: EnrollmentJpaRepository
+            + findEnrollment(enrollmentId: String): Enrollment
+            + countByCourse(courseId: String): EnrollmentSummary
+            + save(enrollment: Enrollment): Enrollment
+            + updateStatus(enrollmentId: String, status: String): void
+        }
+
+        class PaymentMatchGateway {
+            - paymentMatchJpaRepository: PaymentMatchJpaRepository
+            + findMatch(matchId: String): PaymentMatch
+            + findByCourse(courseId: String, status: String): List
+            + save(match: PaymentMatch): PaymentMatch
+            + confirm(matchId: String, instructorId: String): PaymentMatch
+        }
+
+        class TransactionInboxGateway {
+            - transactionInboxJpaRepository: TransactionInboxJpaRepository
+            + saveInbox(transaction: TransactionInbox): TransactionInbox
+            + exists(providerTransactionId: String): Boolean
+        }
+
+        class RefundGateway {
+            - refundJpaRepository: RefundJpaRepository
+            + save(refund: Refund): Refund
+        }
+
+        class StudentProfileGateway {
+            - studentProfileJpaRepository: StudentProfileJpaRepository
+            + findProfile(studentId: String): StudentProfile
+        }
+
+        class AiSvcClient {
+            - webClient: WebClient
+            + generateMatchReason(match: PaymentMatch): MatchReason
+        }
+
+        class EventBackboneGateway {
+            - outboxJpaRepository: OutboxJpaRepository
+            + publish(eventType: String, payload: Object): void
+        }
+    }
+
+    package "infra.gateway.entity" {
+        class EnrollmentEntity
+        class PaymentMatchEntity
+        class TransactionInboxEntity
+        class RefundEntity
+        class StudentProfileEntity
+        class OutboxEntity
+    }
+
+    package "infra.gateway.repository" {
+        interface EnrollmentJpaRepository
+        interface PaymentMatchJpaRepository
+        interface TransactionInboxJpaRepository
+        interface RefundJpaRepository
+        interface StudentProfileJpaRepository
+        interface OutboxJpaRepository
+    }
+}
+
+EnrollmentApplicationService ..|> SubmitEnrollmentUseCase
+EnrollmentApplicationService ..|> GetEnrollmentSummaryUseCase
+EnrollmentApplicationService ..|> CancelEnrollmentForCompensationUseCase
+PaymentApplicationService ..|> ReceiveTransactionWebhookUseCase
+PaymentApplicationService ..|> ListPaymentMatchesUseCase
+PaymentApplicationService ..|> ConfirmPaymentMatchUseCase
+RefundApplicationService ..|> RequestRefundUseCase
+StudentApplicationService ..|> GetStudentProfileUseCase
+
+EnrollmentGateway ..|> EnrollmentReader
+EnrollmentGateway ..|> EnrollmentWriter
+PaymentMatchGateway ..|> PaymentMatchReader
+PaymentMatchGateway ..|> PaymentMatchWriter
+TransactionInboxGateway ..|> TransactionInboxWriter
+RefundGateway ..|> RefundWriter
+StudentProfileGateway ..|> StudentProfileReader
+AiSvcClient ..|> AiReasonGateway
+EventBackboneGateway ..|> EventPublisherGateway
+
+EnrollmentApplicationService --> EnrollmentReader
+EnrollmentApplicationService --> EnrollmentWriter
+EnrollmentApplicationService --> SeatLockPolicy
+PaymentApplicationService --> PaymentMatchPolicy
+PaymentApplicationService --> AiReasonGateway
+RefundApplicationService --> RefundPolicy
+
+Enrollment "1" o-- "0..1" PaymentMatch
+PaymentMatch --> MatchReason
+Refund --> Enrollment
+Enrollment --> EnrollmentStatus
+PaymentMatch --> PaymentMatchStatus
+Refund --> RefundStatus
+
+EnrollmentController --> SubmitEnrollmentUseCase
+PaymentController --> ConfirmPaymentMatchUseCase
+RefundController --> RequestRefundUseCase
+TransactionWebhookController --> ReceiveTransactionWebhookUseCase
+
+@enduml

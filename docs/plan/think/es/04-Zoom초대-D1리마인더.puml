@@ -1,0 +1,67 @@
+@startuml
+!theme mono
+title 04. Zoom 초대·D-1 리마인더 자동 발송 (여정 3→4 연결 / 감정 3)
+
+actor "강사" as instructor
+actor "수강생" as student
+participant "이벤트체인업무" as chain
+participant "라이브업무" as live
+participant "공지업무" as notify
+participant "스케줄러업무" as scheduler
+participant "(E)Zoom" as zoom
+participant "(E)이메일/SMS/알림톡" as msg
+participant "(E)디스코드" as discord
+
+' 13-3 반영: 발송 상태 머신(BE 의견 8) / 디스코드 OAuth 안내(SP 의견 5) / 외부 신뢰성 DLQ·재시도(BE/DevOps 공통)
+
+chain ->> live : [이벤트] 신청 확정 이벤트 수신됨\n[데이터] (수강생 ID, 강좌 ID)
+activate live
+
+live -> live : [정책/규칙] 멱등성 키 검증 (중복 초대 차단)
+live -> zoom : [커맨드] Zoom 미팅 등록·고유 입장 링크 발급\n[데이터] (강좌 회차별 미팅 ID)
+zoom --> live : [이벤트] Zoom 미팅 생성됨\n[데이터] (개인별 등록 링크)
+
+live -> notify : [커맨드] Zoom 초대 메시지 발송 (상태=requested)
+notify -> msg : [커맨드] 거래성 메시지 발송\n[데이터] (개인 입장 링크, 강좌 일정)
+msg --> notify : [이벤트] delivery 콜백 수신 (delivered/bounced/failed)
+notify -> notify : [정책/규칙] 발송 상태 머신 전이 (requested → delivered/bounced/failed)
+msg --> student : [이벤트] Zoom 초대 수신됨
+
+' 13-3 반영 — SP 의견 5: 디스코드 계정 연결 1회성 OAuth/Magic Link
+live -> discord : [커맨드] 디스코드 1회성 초대링크 발급 (OAuth/Magic Link)
+discord --> live : [이벤트] 초대링크 생성됨
+live -> notify : [커맨드] 디스코드 계정 연결 안내 발송\n[데이터] (가입·연결 단계별 가이드)
+notify --> student : [이벤트] 디스코드 초대 수신됨
+
+live -> scheduler : [커맨드] 회차별 D-1 리마인더 예약\n[데이터] (회차 일정 N건)
+activate scheduler
+scheduler -> scheduler : [정책/규칙] 야간 21-08시 발송 차단 (수강생 프로필 로컬 시간대 기준)
+deactivate scheduler
+
+== D-1 시점 자동 발화 ==
+
+scheduler ->> notify : [이벤트] D-1 발화됨
+notify -> msg : [커맨드] 리마인더 발송
+msg --> student : [이벤트] D-1 리마인더 수신됨
+
+alt 외부 발송 실패 (bounced/failed)
+    msg --> notify : [이벤트] 발송 실패됨
+    notify -> notify : [정책/규칙] 채널별 cooldown 적용 + DLQ 적재 + 지수백오프 (1m/5m/30m/2h/24h)
+    notify -> live : [이벤트] Saga 보상 발화\n([정책/규칙] 다채널 폴백 — 이메일→SMS→알림톡)
+    note right of notify
+      [감정 보완] 강사 인지 없이도
+      복구 경로 자동 실행 + Circuit Breaker로 외부 장애 격리
+    end note
+end
+
+live --> instructor : [이벤트] 초대·예약 완료 카드 노출됨\n[데이터] (성공 N/실패 0)
+deactivate live
+
+note over chain, discord
+  [감정 보완 — 감정 3점 단계]
+  · 강사 수기 개입 0 (확정 → 초대 → 리마인더 자동 체인)
+  · 디스코드 초대 누락 클레임 0건 (멱등성)
+  · 외부 API 장애 시 다채널 자동 폴백
+end note
+
+@enduml

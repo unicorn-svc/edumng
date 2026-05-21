@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 자동화 기초 5기 모집</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<style>
+  .curriculum-table { width:100%; font-size:13px; border-collapse:collapse; }
+  .curriculum-table th, .curriculum-table td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--color-divider); vertical-align:top; }
+  .curriculum-table th { background: var(--color-surface); font-weight:600; }
+  .curriculum-table .day-tag {
+    display:inline-block; padding:2px 6px;
+    background: var(--color-primary-soft); color: var(--color-primary);
+    border-radius: var(--radius-pill); font-size:11px; font-weight:600;
+  }
+  .instructor-card {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-md);
+    margin-bottom: var(--space-sm);
+    background: var(--color-bg);
+  }
+  .instructor-head { display:flex; gap:14px; align-items:center; }
+  .instructor-thumb {
+    width: 64px; height: 64px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--color-primary), var(--color-info));
+    color: #fff;
+    display:inline-flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:24px;
+  }
+  .satisfaction {
+    display:inline-flex; align-items:baseline; gap:4px;
+    padding: 2px 8px;
+    background: var(--color-success-soft); color: var(--color-success);
+    border-radius: var(--radius-pill); font-size:12px; font-weight:600;
+  }
+  .satisfaction .num { font-size:14px; }
+  .quote-card {
+    background: var(--color-surface);
+    border-left: 3px solid var(--color-primary);
+    padding: 10px 12px;
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    font-size: 13px;
+    margin-top: 8px;
+    line-height: 1.7;
+  }
+  .quote-card .src { font-size:11px; color: var(--color-text-secondary); display:block; margin-top:4px; }
+</style>
+</head>
+<body>
+<main id="app">
+  <header class="top-header" role="banner">
+    <span class="brand">edumng</span>
+    <div class="header-actions"><a class="btn-text" href="01-home.html">강사 로그인</a></div>
+  </header>
+
+  <section class="page-section" style="padding:0;">
+    <div class="public-hero" role="img" aria-label="강좌 헤더 이미지">
+      🎓 AI 업무자동화 기초 5기
+      <span class="ai-label">AI 도움으로 작성됨</span>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <!-- ① 헤드라인 -->
+    <h1 class="page-title">AI 업무자동화 기초 5기</h1>
+    <p class="page-subtitle">"Zapier 없이도 시작할 수 있는 실무 자동화 4주 부트캠프"</p>
+
+    <!-- ② 이런 분께 추천 / 기본 정보 -->
+    <ul style="font-size:14px;line-height:2;">
+      <li>📅 4회차 · 1.5시간 × 3회 + 토 집중 실습 (총 6시간)</li>
+      <li>👥 정원 20명 (현재 12명 신청)</li>
+      <li>💰 Early Bird 79,000원 (~D-7)</li>
+      <li>🔵 Zoom 라이브 + 디스코드 커뮤니티</li>
+      <li>🎯 추천 수강대상: 업무 자동화에 AI를 활용하고 싶은 모든 직장인·1인 사업자</li>
+      <li>📚 필요 선수지식: 기본 컴퓨터 활용 능력 (Python 비필수)</li>
+    </ul>
+
+    <!-- ③ 이런 것을 배웁니다 / ④ 회차 일정 (커리큘럼 표) -->
+    <h2 class="section-title">커리큘럼 <span class="badge badge-info">v2.2 — 엑셀 기반 자동 렌더링</span></h2>
+    <div class="card" style="padding:0;overflow:hidden;">
+      <table class="curriculum-table">
+        <thead>
+          <tr>
+            <th>회차</th>
+            <th>주제</th>
+            <th>세부 내용</th>
+            <th>실습/결과물</th>
+            <th>시수</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="day-tag">1일차</span></td>
+            <td><strong>엔터프라이즈 AI 서비스 이해</strong></td>
+            <td>AI 서비스 동향·아키텍처·기업 사례</td>
+            <td>-</td>
+            <td>3H</td>
+          </tr>
+          <tr>
+            <td><span class="day-tag">1일차</span></td>
+            <td><strong>AI툴 기본 사용법</strong></td>
+            <td>Claude Code · Codex 기본 사용법, MCP 추가, 프롬프트 5대 구성 요소</td>
+            <td>Claude Code 스킬·에이전트 개발 실습</td>
+            <td>1H</td>
+          </tr>
+          <tr>
+            <td><span class="day-tag">1일차</span></td>
+            <td><strong>업무 자동화 플러그인 개발</strong></td>
+            <td>DMAP 플러그인 개요·구조·설치·사용법</td>
+            <td>웹+유튜브 검색 레포트 작성 플러그인 개발</td>
+            <td>2H</td>
+          </tr>
+          <tr>
+            <td><span class="day-tag">2일차</span></td>
+            <td><strong>업무자동화 MAS 개발</strong></td>
+            <td>MAS 정의·필요성, SAS 패턴, LangGraph, Abra 플러그인</td>
+            <td>KT 채널 활용 AI 소상공인 마케팅 지원 서비스 (4가지 기능)</td>
+            <td>4H</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="meta" style="margin-top:8px;font-style:italic;">※ 수강생 수준 및 강사진에 따라 커리큘럼은 변경될 수 있습니다.</p>
+
+    <!-- ⑤ 강사 소개 (v2.2 신규 섹션) -->
+    <h2 class="section-title">강사 소개 <span class="badge badge-info">v2.2 신규</span></h2>
+
+    <article class="instructor-card">
+      <div class="instructor-head">
+        <span class="instructor-thumb">이</span>
+        <div style="flex:1;">
+          <strong style="font-size:16px;">이해경 (YET)</strong>
+          <div class="meta" style="margin-top:4px;">총 경력 29년+ · 현업 경험 기반 Full-Cycle 실무 중심 교육</div>
+          <div style="margin-top:6px;">
+            <span class="satisfaction">⭐ <span class="num">96.3</span> / 100점</span>
+            <span class="meta" style="margin-left:6px;">출처: K은행 신입행원 부트캠프 (2025)</span>
+          </div>
+        </div>
+      </div>
+
+      <ul style="font-size:13px;line-height:1.9;margin-top:12px;padding-left:18px;list-style:disc;color:var(--color-text-secondary);">
+        <li><strong>Certification</strong>: IBM Certified Agile Coach · Professional Scrum Master · IBM Certified Architect · ODI JTBD Associate</li>
+        <li><strong>주요 경력</strong>: IBM PM·Architect·Agile Coach (5년) · 블로그 "온달의 해피클라우드" 운영 (약 80만 방문) · "마이크로서비스 패턴 쉽게 개발하기" 집필</li>
+        <li><strong>주요 강의이력</strong>: KTDS Digital Garage 1-5기 총괄 강사 · KB DigiTech Bootcamp MVP 코칭 · 비상교육/러닝스폰즈 CNA 부트캠프 · 연세대 AI 최고경영자과정 1-3기</li>
+        <li><strong>추천 포인트</strong>: 29년 현업 경험 기반 Full-Cycle 단독 교육 가능 · AI 도구 활용 개발 생산성 극대화 방법론 · KTDS 만족도 93점·클라우드 역량 87.2% 향상</li>
+      </ul>
+
+      <div class="quote-card">
+        "기획부터 배포까지 디테일한 부분을 모두 배울 수 있어서 매우 큰 도움이 되었습니다"
+        <span class="src">— K은행 신입행원 부트캠프 (2025)</span>
+      </div>
+      <div class="quote-card">
+        "DDD와 Event Storming을 통한 도메인 분석으로 시스템의 경계를 명확히 정의하고 서비스를 설계할 수 있게 되었습니다"
+        <span class="src">— KTDS Digital Garage (만족도 4.6 / 5점)</span>
+      </div>
+    </article>
+
+    <!-- ⑥ 후기 -->
+    <h2 class="section-title">수강생 후기 (4기 수료생)</h2>
+    <div class="card">"혼자였다면 1년 걸렸을 학습을 4주에 압축한 느낌이에요." — 김OO</div>
+    <div class="card">"무엇보다 강사님의 즉답 피드백이 좋았습니다." — 이OO</div>
+
+    <!-- ⑦ 환불 정책 -->
+    <h2 class="section-title">환불 정책</h2>
+    <div class="policy-card" role="note">
+      <span class="ic" aria-hidden="true">ℹ️</span>
+      <div>
+        <strong>디지털 콘텐츠 청약철회 7일</strong>
+        + 강사 정의 환불 (시작 D-3까지 전액)
+      </div>
+    </div>
+
+    <!-- ⑧ 의무 게시 정보 (약관 스냅샷 첨부) -->
+    <h2 class="section-title">의무 게시 정보 <span class="meta">(약관 v1.0 스냅샷)</span></h2>
+    <div class="card card-warm" style="font-size:12px;color:var(--color-text-secondary);line-height:1.8;">
+      상호: 유니콘주식회사 YET · 대표: 이해경 · 사업자번호: 123-45-67890<br>
+      통신판매업 신고: 제2026-서울강남-1234호<br>
+      주소: 서울특별시 강남구 ○○○ · 고객센터: support@yet.kr · 02-1234-5678<br>
+      <span class="meta" style="display:block;margin-top:6px;">※ 본 강좌는 모집 시점의 약관 버전이 스냅샷으로 첨부되었습니다 (v2.2 정책)</span>
+    </div>
+
+    <div class="sticky-footer">
+      <a class="btn btn-primary btn-block" href="10-enroll-form.html">신청하기 (12/20) →</a>
+    </div>
+  </section>
+</main>
+<script src="common.js"></script>
+<script>
+function onReady() { /* public page, no shell */ }
+</script>
+</body>
+</html>

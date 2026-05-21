@@ -1,0 +1,70 @@
+@startuml
+!theme mono
+title 05. Zoom 라이브 출결 자동 수집 (여정 4단계 / 감정 3)
+
+actor "수강생" as student
+actor "강사" as instructor
+participant "라이브업무" as live
+participant "출결업무" as attend
+participant "이벤트체인업무" as chain
+participant "공지업무" as notify
+participant "AI업무 (ai-svc)" as ai
+participant "(E)Zoom" as zoom
+participant "(E)이메일/SMS" as msg
+
+' 13-3 반영: 웹훅 inbox + 리콘실리에이션(BE 의견 4) / 서명검증(BE/DevOps) / 집계 진행 중(FE 의견 5) / 수강생 셀프 확인(SP 의견 7) / 녹화본 STT 요약(AI 기회 3)
+
+== 라이브 진행 중 ==
+
+student -> zoom : Zoom 라이브 입장·이탈 (외부 동작)
+activate zoom
+
+zoom ->> attend : [이벤트] 참석 로그 웹훅 수신됨\n[데이터] (입장시각, 이탈시각, 참가자 식별자, X-Zm-Signature)
+activate attend
+
+attend -> attend : [정책/규칙] 서명검증 (X-Zm-Signature)
+attend -> attend : [정책/규칙] 웹훅 inbox 적재 (멱등성 키, 중복·순서 역전 차단)
+attend -> attend : [정책/규칙] 중도 입장·재입장 합산 (분쟁 방지)
+attend -> attend : [이벤트] 회차 참석 시간 집계됨
+attend ->> chain : [이벤트] 집계 진행 중 이벤트 발행 (콕핏 스켈레톤+ETA용)
+
+== 라이브 종료 후 ==
+
+zoom ->> attend : [이벤트] meeting.ended 웹훅 수신됨
+deactivate zoom
+
+' BE 의견 4: meeting.ended 후 5분/30분 리콘실리에이션 잡
+attend -> attend : [정책/규칙] meeting.ended 후 5분·30분 reconciliation 잡 예약
+attend -> attend : [정책/규칙] 출석률 계산 = Σ(참석시간)/Σ(예정시간), 소수점 2자리 반올림
+attend -> attend : [정책/규칙] 80.00%+ 자동 출석 / 75.00-79.99% 강사 재량 / 75% 미만 미수료
+attend -> attend : [이벤트] 회차 출석 산정됨
+
+attend ->> chain : [이벤트] 회차 출결 이벤트 게시됨\n[데이터] (수강생 ID, 회차, 출석률, 결과)
+activate chain
+
+' 13-3 반영 — SP 의견 7: 수강생 셀프 확인 (회차 종료 직후 자동 회신)
+chain -> notify : [커맨드] 수강생 출석 결과 자동 안내 발송\n[데이터] (출석 인정됨/검토 중/결석)
+notify -> msg : [커맨드] 셀프 확인 메시지 발송
+msg --> student : [이벤트] 출석 결과 수신됨 ([감정 보완] "내가 출석으로 인정될까?" 불안 해소)
+
+' 13-3 반영 — AI 기회 3: 녹화본 STT·LLM 요약
+chain ->> ai : [커맨드] 녹화본 STT·LLM 요약 요청 (Whisper + Claude)
+ai -->> chain : [이벤트] 회차 요약·핵심 Q&A 생성됨
+
+chain -> notify : [커맨드] 결석자 맞춤 다이제스트 발송 발화\n[정책/규칙] 결석자 한정 발송 (녹화본 + LLM 요약)
+notify -> msg : [커맨드] 녹화본 링크·LLM 요약 발송
+msg --> student : [이벤트] 결석자 다이제스트 수신됨 ([감정 보완] 만회율 30%→65%)
+
+chain --> instructor : [이벤트] 출결 카드 갱신됨\n[데이터] (출석 N/결석 M, 분쟁 의심 0건)
+deactivate chain
+deactivate attend
+
+note over student, msg
+  [감정 보완 — 감정 3점 단계 "강의 끝나면 또 엑셀" 해소]
+  · Zoom CSV 수작업 0분 (웹훅 자동)
+  · 중도 입장 합산 자동 → 분쟁 0건
+  · 결석자 녹화본 자동 발송 → 만회 경로 제공
+  · 강의 직후 출결 결과 즉시 확인 → 강사 인지 부하 제거
+end note
+
+@enduml

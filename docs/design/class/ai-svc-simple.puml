@@ -1,0 +1,80 @@
+@startuml
+!theme mono
+
+title ai-svc - 요약 클래스 다이어그램
+
+package "ai_svc" {
+    package "routers" {
+        class MatchInferenceRouter
+        class CoursePageRouter
+        class CurriculumParserRouter
+        class InferenceFeedbackRouter
+        class AiUsageRouter
+    }
+
+    package "services" {
+        class MatchInferenceService
+        class CoursePageService
+        class CurriculumParserService
+        class FeedbackService
+        class UsageService
+    }
+
+    package "prompts" {
+        class MatchReasonPromptBuilder
+        class CoursePagePromptBuilder
+    }
+
+    package "parsers" {
+        class MatchReasonParser
+        class CoursePageParser
+        class CurriculumExcelParser
+    }
+
+    package "clients" {
+        class LLMClient
+        class EventPublisher
+    }
+
+    package "cache" {
+        class CacheManager
+        class UsageLimiter
+        class CircuitBreaker
+    }
+}
+
+note right of MatchInferenceRouter
+generate_payment_match_reason: POST /infer/match 입금 매칭 근거 생성
+end note
+
+note right of CoursePageRouter
+generate_course_page_drafts: POST /content/course-pages 강좌 소개페이지 초안 3안 생성
+end note
+
+note right of CurriculumParserRouter
+parse_curriculum: POST /parse/curriculum 커리큘럼 엑셀 구조화 JSON 변환
+end note
+
+note right of InferenceFeedbackRouter
+submit_inference_feedback: POST /feedback/inferences AI 추론 결과 피드백 적재
+end note
+
+note right of AiUsageRouter
+get_ai_usage: GET /usage/{instructorId} 강사별 AI 사용량·비용 한도 조회
+end note
+
+MatchInferenceRouter --> MatchInferenceService
+CoursePageRouter --> CoursePageService
+CurriculumParserRouter --> CurriculumParserService
+InferenceFeedbackRouter --> FeedbackService
+AiUsageRouter --> UsageService
+MatchInferenceService --> MatchReasonPromptBuilder
+MatchInferenceService --> MatchReasonParser
+MatchInferenceService --> LLMClient
+MatchInferenceService --> CacheManager
+CoursePageService --> CoursePagePromptBuilder
+CoursePageService --> CoursePageParser
+CoursePageService --> LLMClient
+UsageService --> UsageLimiter
+
+@enduml

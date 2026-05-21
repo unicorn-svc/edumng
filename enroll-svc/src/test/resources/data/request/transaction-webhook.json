@@ -1,0 +1,9 @@
+{
+  "providerTransactionId": "TXN-TEST-002",
+  "bankCode": "KB",
+  "accountNoMasked": "123456-78-****",
+  "depositorName": "신규수강생",
+  "amount": 79000,
+  "memo": "AI업무자동화기초",
+  "transactedAt": "2026-05-21T10:00:00+09:00"
+}
