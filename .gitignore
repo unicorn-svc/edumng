@@ -47,3 +47,8 @@ logs/
 *.png
 *.jpg
 *.jpeg
+
+# /npd:deploy-compose (시크릿 포함 환경파일·인증서)
+deployment/compose/.env
+deployment/compose/env/
+deployment/compose/certbot/

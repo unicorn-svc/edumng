@@ -1,0 +1,25 @@
+# Next.js (SSR 서버) — next build 후 next start로 실행
+# Build stage
+FROM node:24-alpine AS builder
+ARG PROJECT_FOLDER
+WORKDIR /app
+COPY ${PROJECT_FOLDER}/package*.json ./
+RUN npm ci
+COPY ${PROJECT_FOLDER}/ .
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build && npm prune --omit=dev
+
+# Run stage
+FROM node:24-alpine
+WORKDIR /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8080 HOSTNAME=0.0.0.0
+COPY --from=builder --chown=node:node /app/package*.json ./
+COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/.next ./.next
+COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /app/next.config.ts ./next.config.ts
+USER node
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
+  CMD wget -q --spider http://localhost:8080/ || exit 1
+CMD ["node_modules/.bin/next", "start"]
