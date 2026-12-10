@@ -7,7 +7,9 @@ COPY ${PROJECT_FOLDER}/package*.json ./
 RUN npm ci
 COPY ${PROJECT_FOLDER}/ .
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build && npm prune --omit=dev
+# npm run build의 prebuild 훅(빌드 컨텍스트 밖 스크립트)을 건너뛰고 next build 직접 실행
+# runtime-env.js는 게이트웨이가 제공
+RUN node_modules/.bin/next build && npm prune --omit=dev
 
 # Run stage
 FROM node:24-alpine
