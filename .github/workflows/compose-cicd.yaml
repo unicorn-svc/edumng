@@ -3,9 +3,21 @@ name: compose-cicd
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
+    paths:
+      - 'edumng-svc/**'
+      - 'enroll-svc/**'
+      - 'common/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'ai-svc/**'
+      - 'frontend/**'
+      - 'deployment/**'
+      - '.github/workflows/compose-cicd.yaml'
+      - 'docker/postgres/**'
+      - 'tools/**'
+      - '!**/*.md'
   workflow_dispatch:
     inputs:
       skip_checks:
