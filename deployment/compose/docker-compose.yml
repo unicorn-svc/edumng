@@ -38,13 +38,14 @@ services:
     restart: unless-stopped
 
   minio:
-    image: minio/minio:latest
+    # minio/minio는 Docker Hub 배포 중단 → bitnamilegacy/minio 사용 (데이터 경로 /bitnami/minio/data)
+    image: bitnamilegacy/minio:latest
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_DEFAULT_BUCKETS: edumng-files
     volumes:
-      - minio-data:/data
-    command: server /data --console-address ":9001"
+      - minio-data:/bitnami/minio/data
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
       interval: 15s
