@@ -4,7 +4,8 @@
 | 항목 | 값 |
 |------|-----|
 | workflow | `.github/workflows/compose-cicd.yaml` |
-| 트리거 | push to main (docs·md 제외), 수동 실행(skip_checks) |
+| 트리거 | push to main (`paths` 포함 경로 변경 시), 수동 실행(skip_checks) |
+| 트리거 경로 | 서비스(edumng-svc·enroll-svc·common·ai-svc·frontend), Gradle 파일, `deployment/`, `docker/postgres/`, `tools/`, workflow (`.md` 제외) |
 | 배포 대상 | trekking (13.124.48.44) `~/workspace/edumng` |
 | 서비스 주소 | http://13.124.48.44 |
 | BACKEND_STACK | JAVA |
