@@ -207,3 +207,12 @@ SKILL.md 또는 대화에서 아래 키워드가 나오면 **반드시 Skill 도
   - 프론트엔드: Next.js 16.2.6 (React 19.2.4 / TypeScript 5.9.3)
   - Python: 3.12.11 (실행환경, 3.14.5 시스템 설치)
   - AI 프레임워크: FastAPI 0.136.1
+
+### deploy-compose
+- 진행 모드: 자동 진행
+- BACKEND_STACK: JAVA
+- CLOUD: AWS (VM 생성 안내용)
+- VM_HOST: trekking
+- ACCESS_MODE: HTTP, WEB_PORT: 80, SSL_DOMAIN: -
+- PUBLIC_URL: http://13.124.48.44
+- 마지막 완료 Phase/Step: Done (Phase 5 완료)
