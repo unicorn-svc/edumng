@@ -10,8 +10,7 @@ docker compose config -q
 echo "== JAR 빌드 (jar-builder 컨테이너)"
 docker compose run --rm jar-builder
 
-echo "== 이미지 빌드 + 재기동 (healthy 대기 최대 ${WAIT_TIMEOUT}초)"
-if ! docker compose up -d --build --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT"; then
+fail() {
   echo "!! 기동 실패 - 상태와 비정상 서비스 로그"
   docker compose ps -a
   docker compose ps -a --format '{{.Service}}|{{.Status}}' \
@@ -21,7 +20,18 @@ if ! docker compose up -d --build --remove-orphans --wait --wait-timeout "$WAIT_
         docker compose logs --no-log-prefix --tail=100 "$svc"
       done
   exit 1
+}
+
+# 이미 unhealthy인 컨테이너는 이미지가 같으면 up이 재생성하지 않고 의존 서비스 기동을 막으므로 먼저 제거
+# (컨테이너만 제거, 볼륨·데이터 유지 → 아래 up이 의존 순서대로 다시 생성)
+mapfile -t BAD < <(docker compose ps --format '{{.Service}}|{{.Status}}' | grep 'unhealthy' | cut -d'|' -f1)
+if [ "${#BAD[@]}" -gt 0 ]; then
+  echo "== 비정상 컨테이너 제거 후 재생성: ${BAD[*]}"
+  docker compose rm -s -f "${BAD[@]}"
 fi
+
+echo "== 이미지 빌드 + 재기동 (healthy 대기 최대 ${WAIT_TIMEOUT}초)"
+docker compose up -d --build --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT" || fail
 
 docker compose ps --format '{{.Service}} {{.Status}}'
 echo "== 사용하지 않는 이미지 정리 (볼륨은 유지)"
