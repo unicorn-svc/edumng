@@ -47,6 +47,8 @@ async def client():
         patch("services.usage_service.usage_get", AsyncMock(return_value=None)),
         # health router
         patch("cache.redis_client.redis_ping", AsyncMock(return_value=True)),
+        # health 라우터는 redis_ping을 직접 import하므로 사용 위치도 패치
+        patch("routers.health.redis_ping", AsyncMock(return_value=True)),
         patch("routers.health._db_ping", AsyncMock(return_value=True)),
         # LLM ping — 인스턴스 메서드 패치
         patch.object(__import__("clients.llm_client", fromlist=["llm_client"]).llm_client, "ping", AsyncMock(return_value=True)),

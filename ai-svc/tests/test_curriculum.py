@@ -13,10 +13,29 @@ PARSE_REQUEST = {
     "expectedTemplate": "KTDS_STANDARD",
 }
 
+# S3(MinIO) 엑셀 대신 사용하는 회차 행 (_load_workbook_from_s3 반환 형식)
+ROWS_WITH_GOAL = [
+    {"sessionNo": 1, "topic": "오리엔테이션", "learningGoal": "강의 목표와 일정을 이해함"},
+    {"sessionNo": 2, "topic": "핵심 개념 이해", "learningGoal": "핵심 개념을 설명할 수 있음"},
+]
+ROWS_WITHOUT_GOAL = [
+    {"sessionNo": 1, "topic": "오리엔테이션"},
+    {"sessionNo": 2, "topic": "핵심 개념 이해"},
+    {"sessionNo": 3, "topic": "실습 프로젝트"},
+    {"sessionNo": 4, "topic": "Q&A 및 마무리"},
+]
+
+
+def _mock_workbook(rows):
+    return patch("services.curriculum_service._load_workbook_from_s3", return_value=(None, rows, []))
+
 
 async def test_curriculum_parse_rule_based(client):
     """규칙 기반 파싱 — 학습목표 있는 행은 LLM 미호출"""
     with (
+        _mock_workbook(ROWS_WITH_GOAL),
+        patch("services.curriculum_service.settings.groq_api_key", ""),
+        patch("services.curriculum_service.llm_client.invoke", AsyncMock()) as llm_invoke,
         patch("services.curriculum_service.save_inference_result", AsyncMock()),
         patch("services.curriculum_service.upsert_usage", AsyncMock()),
     ):
@@ -35,6 +54,7 @@ async def test_curriculum_parse_rule_based(client):
         assert "sessionNo" in s
         assert "topic" in s
         assert "learningGoal" in s
+    llm_invoke.assert_not_called()
 
 
 async def test_curriculum_parse_with_llm_assist(client):
@@ -55,6 +75,8 @@ async def test_curriculum_parse_with_llm_assist(client):
         token_usage=TokenUsage(input_tokens=500, output_tokens=200),
     )
     with (
+        _mock_workbook(ROWS_WITHOUT_GOAL),
+        patch("services.curriculum_service.settings.groq_api_key", "test-key"),
         patch("services.curriculum_service.llm_client.invoke", AsyncMock(return_value=(llm_result, llm_meta))),
         patch("services.curriculum_service.save_inference_result", AsyncMock()),
         patch("services.curriculum_service.upsert_usage", AsyncMock()),

@@ -57,6 +57,9 @@ app:
     bank-signature-secret:
   ai-svc:
     url: http://localhost:${wiremock.server.port:8082}
+  # Feign 클라이언트 URL 필수 (테스트에서 호출하지 않음)
+  edumng-svc:
+    url: http://localhost:18082
 
 resilience4j:
   circuitbreaker:

@@ -50,6 +50,9 @@ cors:
 app:
   ai-svc:
     url: http://localhost:${wiremock.server.port:8082}
+  # Feign 클라이언트 URL 필수 (테스트에서 호출하지 않음)
+  enroll-svc:
+    url: http://localhost:18085
 
 resilience4j:
   circuitbreaker:

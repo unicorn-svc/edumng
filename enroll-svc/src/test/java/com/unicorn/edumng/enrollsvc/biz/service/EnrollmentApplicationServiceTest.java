@@ -12,6 +12,7 @@ import com.unicorn.edumng.enrollsvc.biz.usecase.out.EnrollmentReader;
 import com.unicorn.edumng.enrollsvc.biz.usecase.out.EnrollmentWriter;
 import com.unicorn.edumng.enrollsvc.biz.usecase.out.EventPublisherGateway;
 import com.unicorn.edumng.enrollsvc.biz.usecase.out.StudentProfileReader;
+import com.unicorn.edumng.enrollsvc.infra.gateway.impl.EdumngSvcClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -48,6 +49,7 @@ class EnrollmentApplicationServiceTest {
     @Mock EnrollmentWriter enrollmentWriter;
     @Mock StudentProfileReader studentProfileReader;
     @Mock EventPublisherGateway eventPublisherGateway;
+    @Mock EdumngSvcClient edumngSvcClient;
 
     @InjectMocks
     EnrollmentApplicationService sut;
@@ -65,6 +67,13 @@ class EnrollmentApplicationServiceTest {
     @Nested
     @DisplayName("submitEnrollment()")
     class SubmitEnrollmentTest {
+
+        /** edumng-svc 강좌 조회 응답: 정원 30명, 수강료 79,000원 */
+        @BeforeEach
+        void stubCourse() {
+            given(edumngSvcClient.getCourse("crs_abc123")).willReturn(new EdumngSvcClient.CourseDetailDto(
+                    "crs_abc123", "inst_001", "테스트 강좌", 30, 79000, null, "PUBLISHED", null, null));
+        }
 
         private SubmitEnrollmentRequest buildRequest() {
             SubmitEnrollmentRequest req = new SubmitEnrollmentRequest();
