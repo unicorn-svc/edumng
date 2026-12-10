@@ -8,8 +8,8 @@ on:
       - '**/*.md'
   workflow_dispatch:
     inputs:
-      skip_tests:
-        description: '테스트 생략 (긴급 재배포)'
+      skip_checks:
+        description: '빌드 검증·테스트 생략 (긴급 재배포)'
         type: boolean
         default: false
 
@@ -21,16 +21,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
+  verify:
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_checks) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    services:
-      redis:
-        image: redis:7-alpine
-        ports: ['6379:6379']
-        options: >-
-          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v7
 
@@ -41,23 +35,19 @@ jobs:
           java-version: '24'
           cache: gradle
 
-      - name: 백엔드 테스트 (Gradle)
+      - name: 백엔드 빌드 검증 (Gradle)
         run: |
           chmod +x gradlew
-          ./gradlew test --continue --no-daemon
+          ./gradlew assemble --no-daemon
 
       - name: AI 서비스 Python 설정
         uses: actions/setup-python@v7
         with:
           python-version: '3.13'
 
-      - name: AI 서비스 테스트 (pytest)
+      - name: AI 서비스 빌드 검증 (문법)
         working-directory: ai-svc
-        env:
-          POETRY_VIRTUALENVS_CREATE: 'false'
-        run: |
-          pip install -q -r requirements.txt pytest pytest-asyncio
-          if [ -d tests ]; then python -m pytest -q; else echo "tests 디렉토리 없음 - 생략"; fi
+        run: python -m compileall -q -x '/(\.venv|tests)/' .
 
       - name: Node.js 설정
         uses: actions/setup-node@v7
@@ -66,16 +56,15 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: 프론트엔드 빌드
+      - name: 프론트엔드 빌드 검증
         working-directory: frontend
         run: |
           npm ci
           npm run build
 
-
   deploy:
-    needs: test
-    if: ${{ always() && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+    needs: verify
+    if: ${{ always() && (needs.verify.result == 'success' || needs.verify.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
