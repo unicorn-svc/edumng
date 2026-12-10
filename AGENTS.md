@@ -216,3 +216,13 @@ SKILL.md 또는 대화에서 아래 키워드가 나오면 **반드시 Skill 도
 - ACCESS_MODE: HTTP, WEB_PORT: 80, SSL_DOMAIN: -
 - PUBLIC_URL: http://13.124.48.44
 - 마지막 완료 Phase/Step: Done (Phase 5 완료)
+
+### cicd-compose
+- 진행 모드: 자동 진행
+- BACKEND_STACK: JAVA
+- TEST_MODE: false
+- VM_HOST: trekking
+- PUBLIC_URL: http://13.124.48.44
+- WORKFLOW_FILE: .github/workflows/compose-cicd.yaml
+- 실행 시도: 2/10 (Phase 3, 마지막 실행 ID 48579364744)
+- 마지막 완료 Phase/Step: Done (Phase 4 완료)
